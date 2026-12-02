@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'complex',short:'Complex numbers',
+lede:'Quantum amplitudes are complex numbers: arrows with a length and an angle. Multiplying them rotates and stretches. That one picture explains phase and interference.',
+sceneLabel:'Arrows on the complex plane, with a spinning phasor tracing a helix',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{r1:1,t1:40,r2:1.2,t2:70,mode:'mult'},
+sym:{
+ z:{tex:'z',c:'#ffd166',name:'result',tip:P=>{const z=res(P);return `z = ${z[0].toFixed(2)} ${z[1]<0?'−':'+'} ${Math.abs(z[1]).toFixed(2)}i`;}},
+ r:{tex:'r',c:'#ff6e5a',name:'modulus (length)',tip:P=>`|z₁| = ${P.r1.toFixed(2)}, |z₂| = ${P.r2.toFixed(2)}`},
+ th:{tex:'\\theta',c:'#38d9c6',name:'argument (angle)',tip:P=>`θ₁ = ${P.t1}°, θ₂ = ${P.t2}°`},
+ i:{tex:'i',c:'#bba8ff',name:'imaginary unit',tip:()=>'i² = −1: multiplying by i turns 90°'}},
+controls:[
+ {k:'r1',sym:'r',label:'length of z₁',min:0,max:2,step:.01,fmt:v=>v.toFixed(2)},
+ {k:'t1',sym:'th',label:'angle of z₁',min:0,max:360,step:1,fmt:v=>v+'°'},
+ {k:'r2',sym:'r',label:'length of z₂',min:0,max:2,step:.01,fmt:v=>v.toFixed(2)},
+ {k:'t2',sym:'th',label:'angle of z₂',min:0,max:360,step:1,fmt:v=>v+'°'}],
+buttons:[{id:'i',label:'Multiply by i',on:S=>{S.set('mode','mult');S.set('r2',1);S.set('t2',90);}},{id:'cancel',label:'Make them cancel',on:S=>{S.set('mode','add');S.set('r2',S.P.r1);S.set('t2',(S.P.t1+180)%360);}}],
+modes:{k:'mode',label:'Operation',opts:[['mult','z₁ × z₂'],['add','z₁ + z₂'],['spin','Spin e^{iωt}']]},
+note:'Coral is z₁, teal is z₂, gold is the result. In "Spin" mode z₁ rotates as e^{iωt}; its shadow on each axis traces a cosine and a sine, and drawn out in time it makes the helix you saw on the wave-function ribbons.',
+plotH:96,plotLabel:'Real part (coral) and imaginary part (teal) as the angle turns',
+camera:{az:.25,el:.22,r:9.5,target:[0,0,-1.2],grid:false},
+sim(T,scene,S){
+ const P=S.P,R=1.5,V=(x,y,z)=>new T.Vector3(x*R,y*R,z||0);
+ scene.add(new T.GridHelper(8,16,0x2a3370,0x161d44).rotateX(Math.PI/2));
+ scene.add(QO.rod(T,V(-2.6,0),V(2.6,0),.015,0x8a96d0),QO.rod(T,V(0,-2.6),V(0,2.6),.015,0x8a96d0));
+ const ring=new T.Mesh(new T.TorusGeometry(R,.012,6,120),new T.MeshBasicMaterial({color:0x4a56a8}));scene.add(ring);
+ const lr=QO.label(T,'real','#a3aed0',.36);lr.position.copy(V(2.9,0));scene.add(lr);const li=QO.label(T,'imaginary','#bba8ff',.36);li.position.copy(V(0,2.85));scene.add(li);
+ const a1=QO.arrow(T,0xff6e5a,.05),a2=QO.arrow(T,0x38d9c6,.05),a3=QO.arrow(T,0xffd166,.07);scene.add(a1,a2,a3);
+ const helix=new T.Group();scene.add(helix);const arcs=new T.Group();scene.add(arcs);
+ let ang=0;
+ function hel(){helix.clear();if(P.mode!=='spin')return;const pts=[];for(let i=0;i<=240;i++){const a=i/240*4*Math.PI,z=-i/240*6;pts.push(V(P.r1*Math.cos(a+ang),P.r1*Math.sin(a+ang),z));}
+  const g=new T.BufferGeometry().setFromPoints(pts);helix.add(new T.Line(g,new T.LineBasicMaterial({color:0xffd166,transparent:true,opacity:.8})));}
+ function arcUp(){arcs.clear();if(S.hl!=='th')return;[[P.t1,.5,0xff6e5a],[P.t2,.75,0x38d9c6]].forEach(([d,r,c])=>{const n=Math.max(2,Math.round(d/6)),pts=[];for(let k=0;k<=n;k++){const a=d*Math.PI/180*k/n;pts.push(V(r*Math.cos(a),r*Math.sin(a)));}for(let k=0;k<n;k++)arcs.add(QO.rod(T,pts[k],pts[k+1],.025,c));});}
+ function draw(){const z1=[P.r1*Math.cos(P.t1*Math.PI/180),P.r1*Math.sin(P.t1*Math.PI/180)],z2=[P.r2*Math.cos(P.t2*Math.PI/180),P.r2*Math.sin(P.t2*Math.PI/180)];
+  if(P.mode==='spin'){const a=P.t1*Math.PI/180+ang;a1.position.set(0,0,0);a1.set(V(P.r1*Math.cos(a),P.r1*Math.sin(a)));a2.visible=false;a3.visible=false;return;}
+  a2.visible=true;a3.visible=true;a1.position.set(0,0,0);a1.set(V(z1[0],z1[1]));const z=res(P);
+  if(P.mode==='add'){a2.position.copy(V(z1[0],z1[1]));a2.set(V(z2[0],z2[1]));}else{a2.position.set(0,0,0);a2.set(V(z2[0],z2[1]));}a3.position.set(0,0,0);a3.set(V(z[0],z[1]));}
+ const chip=()=>{const z=res(P),m=Math.hypot(z[0],z[1]),a=(Math.atan2(z[1],z[0])*180/Math.PI+360)%360;S.chip(P.mode==='spin'?'e^{iθ} = cos θ + i sin θ, spinning':`${P.mode==='mult'?'z₁z₂':'z₁ + z₂'} = ${z[0].toFixed(2)} ${z[1]<0?'−':'+'} ${Math.abs(z[1]).toFixed(2)}i, length ${m.toFixed(2)}, angle ${a.toFixed(0)}°`);};
+ draw();hel();chip();
+ return {
+  param(){ang=0;draw();hel();chip();S.dirty();},
+  hl(k){arcUp();ring.material.color.setHex(k==='r'?0xff6e5a:0x4a56a8);},
+  update(dt){if(P.mode!=='spin'||S.reduce)return;ang+=dt*1.2;draw();hel();S.dirty();},
+  plot(g,W,H){const L=16,Rr=W-16,top=14,base=H-14,mid=(top+base)/2,amp=(base-top)/2-4,X=a=>L+a/(4*Math.PI)*(Rr-L);
+   QO.line(g,[[L,mid],[Rr,mid]],'#2a3370');const r=P.mode==='spin'?P.r1:Math.hypot(...res(P))/Math.max(1,Math.hypot(...res(P))),o=P.mode==='spin'?P.t1*Math.PI/180:Math.atan2(res(P)[1],res(P)[0]),c=[],s=[];
+   for(let i=0;i<=200;i++){const a=i/200*4*Math.PI;c.push([X(a),mid-Math.cos(a+o)*amp*Math.min(1,P.mode==='spin'?P.r1/2:1)]);s.push([X(a),mid-Math.sin(a+o)*amp*Math.min(1,P.mode==='spin'?P.r1/2:1)]);}
+   QO.line(g,c,'#ff6e5a',1.8);QO.line(g,s,'#38d9c6',1.8);if(P.mode==='spin'){const x=X((ang%(4*Math.PI)));QO.line(g,[[x,top],[x,base]],'#ffd166',1.2,[3,3]);}
+   QO.txt(g,'cos',Rr,top+2,'#ff6e5a','right');QO.txt(g,'sin',Rr-34,top+2,'#38d9c6','right');}};
+},
+live:P=>{const z=res(P);return {z:`${z[0].toFixed(2)} ${z[1]<0?'−':'+'} ${Math.abs(z[1]).toFixed(2)}i`,m:Math.hypot(z[0],z[1]).toFixed(3),m2:(Math.hypot(z[0],z[1])**2).toFixed(3),sum:(P.r1*P.r1+P.r2*P.r2).toFixed(3),cross:(2*P.r1*P.r2*Math.cos((P.t1-P.t2)*Math.PI/180)).toFixed(3)};},
+tour:[
+ {s:'Welcome to the Maths Toolkit. First stop: complex numbers, the language every quantum amplitude is written in. Think of each one as an arrow on a flat plane.',a:S=>{S.set('mode','mult');S.set('r1',1);S.set('t1',40);S.set('r2',1.2);S.set('t2',70);}},
+ {s:'Across is the real direction, up is the imaginary direction. Any complex number is a length and an angle. In quantum mechanics the length is the size of an amplitude, and the angle is its phase.'},
+ {s:'Multiplying two complex numbers multiplies their lengths and adds their angles. Here forty degrees plus seventy gives a hundred and ten.'},
+ {s:'Multiplying by i is a quarter turn. Do it twice and you have turned half way round, to minus one. That is all i squared equals minus one means.',a:S=>{S.set('r2',1);S.set('t2',90);}},
+ {s:'Adding works head to tail, like ordinary arrows. Point them opposite and they cancel completely. That cancellation is interference.',a:S=>{S.set('mode','add');S.set('r2',1);S.set('t2',220);}},
+ {s:'Finally, let an arrow spin at a steady rate. Its shadows trace a cosine and a sine, and drawn out in time it makes a helix: e to the i omega t, the heartbeat of every quantum state.',a:S=>S.set('mode','spin')}],
+maths:[String.raw`
+<h3>Arrows with a length and an angle</h3>
+<p>A complex number has a real part and an imaginary part, or equivalently a length and an angle:</p>
+$$\Kz=x+\Ki y=\Kr\,e^{\Ki\Kth},\qquad \Ki^2=-1$$
+<p>Multiplying multiplies lengths and adds angles:</p>
+$$\Kz_1\Kz_2=\Kr_1\Kr_2\,e^{\Ki(\Kth_1+\Kth_2)}$$
+<div class="live">Your result: $\Kz$ = <b data-live="z"></b>, length <b data-live="m"></b>.</div>`,
+String.raw`
+<h3>Euler's formula</h3>
+$$e^{\Ki\Kth}=\cos\Kth+\Ki\sin\Kth$$
+<p>So $e^{\Ki\Kth}$ is the point on the unit circle at angle $\Kth$. Setting $\Kth=\pi$ gives $e^{\Ki\pi}=-1$.</p>
+<h3>Conjugate and size</h3>
+<p>The complex conjugate flips the sign of the imaginary part, $\Kz^*=x-\Ki y=\Kr e^{-\Ki\Kth}$. Multiplying by it gives the squared length, always real and never negative:</p>
+$$|\Kz|^2=\Kz^*\Kz=x^2+y^2=\Kr^2$$
+<p>That is exactly the operation the Born rule uses to turn an amplitude into a probability.</p>`,
+String.raw`
+<h3>Interference is the cross term</h3>
+<p>Add two amplitudes and take the squared size:</p>
+$$|\Kz_1+\Kz_2|^2=\Kr_1^2+\Kr_2^2+2\Kr_1\Kr_2\cos(\Kth_1-\Kth_2)$$
+<div class="live">With your arrows: $\Kr_1^2+\Kr_2^2$ = <b data-live="sum"></b>, the cross term is <b data-live="cross"></b>, so $|\Kz_1+\Kz_2|^2$ = <b data-live="m2"></b> (in add mode).</div>
+<p>Only the <i>difference</i> of the angles appears. Multiply both amplitudes by the same $e^{\Ki\alpha}$ and nothing observable changes: a global phase is invisible, a relative phase is not.</p>
+<h3>Time evolution is rotation</h3>
+<p>A state of definite energy evolves as $\psi(t)=\psi(0)\,e^{-\Ki Et/\hbar}$: its arrow simply spins at angular frequency $E/\hbar$. Different energies spin at different rates, and their changing relative phases are what make anything move.</p>`],
+deriveTitle:'Expand the interference formula',
+derive:[
+ {t:'Write two amplitudes in polar form:',m:String.raw`\Kz_1=\Kr_1e^{\Ki\Kth_1},\qquad\Kz_2=\Kr_2e^{\Ki\Kth_2}`},
+ {t:'The squared size of the sum is the sum times its conjugate:',m:String.raw`|\Kz_1+\Kz_2|^2=(\Kz_1+\Kz_2)^*(\Kz_1+\Kz_2)=|\Kz_1|^2+|\Kz_2|^2+\Kz_1^*\Kz_2+\Kz_2^*\Kz_1`},
+ {t:'The last two terms are conjugates of each other, so they add to twice the real part:',m:String.raw`\Kz_1^*\Kz_2+\Kz_2^*\Kz_1=2\,\mathrm{Re}(\Kz_1^*\Kz_2)`},
+ {t:String.raw`Your turn. With $\Kz_1^*\Kz_2=\Kr_1\Kr_2e^{\Ki(\Kth_2-\Kth_1)}$, what is that real part?`,q:{o:['$r_1r_2\\cos(\\theta_2-\\theta_1)$','$r_1r_2\\sin(\\theta_2-\\theta_1)$','$r_1r_2$'],a:0,ok:'Right: the real part of $e^{i\\phi}$ is $\\cos\\phi$.',no:'Not quite. Use Euler: the real part of $e^{i\\phi}$ is $\\cos\\phi$.'}},
+ {t:String.raw`So the total depends on the relative angle. In phase ($\Kth_1=\Kth_2$) the arrows reinforce; opposite ($\pi$ apart) they cancel.`,m:String.raw`|\Kz_1+\Kz_2|^2=\Kr_1^2+\Kr_2^2+2\Kr_1\Kr_2\cos(\Kth_1-\Kth_2)`}],
+myths:[
+ ['"Imaginary numbers aren\'t real, so they can\'t describe nature"','The name is a historical accident. Complex numbers are as well defined as negative numbers, and quantum mechanics needs them: no real-number version reproduces all its predictions.'],
+ ['"$|z_1+z_2|=|z_1|+|z_2|$"','Only when the arrows point the same way. In general the length of a sum is less, and can be zero.'],
+ ['"$|z|^2=z^2$"','$z^2$ is generally complex. The squared size is $z^*z$, which is always real and non-negative.']],
+quiz:[
+ {q:'What is $i^2$?',o:['1','−1','$i$'],a:1,e:'Two quarter turns make a half turn.'},
+ {q:'Multiplying by $e^{i\\pi/2}$ does what to an arrow?',o:['Doubles it','Turns it by 90°','Flips it upside down'],a:1,e:'$e^{i\\pi/2}=i$, a quarter turn.'},
+ {q:'What is $|3+4i|$?',o:['5','7','25'],a:0,e:'$\\sqrt{3^2+4^2}=5$.'},
+ {q:'Two amplitudes of equal size are $\\pi$ out of phase. Their sum has size…',o:['twice either one','zero','the same as either one'],a:1,e:'$\\cos\\pi=-1$ cancels the other terms.'},
+ {q:'Multiplying every amplitude by the same $e^{i\\alpha}$ changes…',o:['all probabilities','nothing observable','only the largest probability'],a:1,e:'A global phase cancels in every $|z|^2$ and every relative phase.'}]
+});
+function res(P){const r=Math.PI/180,z1=[P.r1*Math.cos(P.t1*r),P.r1*Math.sin(P.t1*r)],z2=[P.r2*Math.cos(P.t2*r),P.r2*Math.sin(P.t2*r)];return P.mode==='add'?[z1[0]+z2[0],z1[1]+z2[1]]:[z1[0]*z2[0]-z1[1]*z2[1],z1[0]*z2[1]+z1[1]*z2[0]];}
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'linalg',short:'Vectors and eigenvalues',
+lede:'A matrix moves vectors around. Most get knocked off their line, but a few special ones only stretch. Those are eigenvectors, and in quantum mechanics they are the possible results of a measurement.',
+sceneLabel:'A ring of vectors transformed by a 2 by 2 matrix, with its eigenvectors highlighted',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{a:2,b:1,c:1,d:2,mix:1},
+sym:{
+ A:{tex:'A',c:'#bba8ff',name:'matrix',tip:P=>`A = [[${P.a}, ${P.b}], [${P.c}, ${P.d}]]`},
+ v:{tex:'\\mathbf v',c:'#38d9c6',name:'eigenvector',tip:()=>'Stays on its own line under A'},
+ lam:{tex:'\\lambda',c:'#ffd166',name:'eigenvalue',tip:P=>{const e=eig(P);return e.real?`λ = ${e.l[0].toFixed(3)} and ${e.l[1].toFixed(3)}`:'Complex eigenvalues: A rotates every vector';}},
+ I:{tex:'I',c:'#ff6e5a',name:'identity matrix',tip:()=>'I leaves every vector alone'}},
+controls:[
+ {k:'a',sym:'A',label:'top left a',min:-2,max:3,step:.1,fmt:v=>v.toFixed(1)},
+ {k:'b',sym:'A',label:'top right b',min:-2,max:3,step:.1,fmt:v=>v.toFixed(1)},
+ {k:'c',sym:'A',label:'bottom left c',min:-2,max:3,step:.1,fmt:v=>v.toFixed(1)},
+ {k:'d',sym:'A',label:'bottom right d',min:-2,max:3,step:.1,fmt:v=>v.toFixed(1)},
+ {k:'mix',label:'Before → after',color:'#eaf0ff',min:0,max:1,step:.01,fmt:v=>Math.round(v*100)+'%'}],
+buttons:[{id:'sym',label:'Symmetric',on:S=>S.preset(2,1,1,2)},{id:'px',label:'Pauli X',on:S=>S.preset(0,1,1,0)},{id:'sh',label:'Shear',on:S=>S.preset(1,1,0,1)},{id:'rot',label:'Rotation',on:S=>S.preset(0,-1,1,0)},{id:'play',label:'Animate',hot:true,on:S=>S.play()}],
+note:'Each grey spoke starts on the unit circle. Slide "Before → after" to watch the matrix act. Spokes that stay on their own line are eigenvectors (teal), stretched by their eigenvalue.',
+plotH:90,plotLabel:'Characteristic polynomial det(A − λI): its zeros are the eigenvalues',
+camera:{az:0,el:1.2,r:11,target:[0,0,0],grid:false},
+sim(T,scene,S){
+ const P=S.P,K=1.4,NS=36,V=(x,y)=>new T.Vector3(x*K,0,-y*K);
+ scene.add(new T.GridHelper(12,12,0x2a3370,0x161d44));
+ const spokes=[];for(let i=0;i<NS;i++){const a=QO.arrow(T,0x6a76b8,.025);a.mat.opacity=.7;scene.add(a);spokes.push(a);}
+ const circ=new T.Mesh(new T.TorusGeometry(K,.012,6,120),new T.MeshBasicMaterial({color:0x3a4680}));circ.rotation.x=Math.PI/2;scene.add(circ);
+ const e1=QO.arrow(T,0x38d9c6,.06),e2=QO.arrow(T,0x38d9c6,.06);scene.add(e1,e2);const l1=QO.label(T,'','#9bf0e4',.4);scene.add(l1);
+ const lines=[0,1].map(()=>{const m=QO.rod(T,new T.Vector3(0,0,-6),new T.Vector3(0,0,6),.01,0x38d9c6,.35);scene.add(m);return m;});
+ let anim=-1;
+ S.preset=(a,b,c,d)=>{S.set('a',a);S.set('b',b);S.set('c',c);S.set('d',d);};
+ S.play=()=>{anim=0;};
+ function draw(){const m=P.mix;for(let i=0;i<NS;i++){const t=i/NS*2*Math.PI,x=Math.cos(t),y=Math.sin(t),X=P.a*x+P.b*y,Y=P.c*x+P.d*y;spokes[i].set(V(x+(X-x)*m,y+(Y-y)*m));}
+  const e=eig(P);[e1,e2].forEach((a,k)=>{a.visible=e.real;lines[k].visible=e.real;if(!e.real)return;const v=e.v[k],len=1+(e.l[k]-1)*m;a.set(V(v[0]*len,v[1]*len));
+   const d=V(v[0],v[1]).normalize();lines[k].quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d);lines[k].position.set(0,0,0);});
+  if(e.real){const v=e.v[0],len=1+(e.l[0]-1)*m;l1.position.copy(V(v[0]*len*1.15,v[1]*len*1.15)).add(new T.Vector3(0,.4,0));}l1.visible=false;
+  e1.mat.color.setHex(S.hl==='v'?0xbffff6:0x38d9c6);e2.mat.color.copy(e1.mat.color);}
+ const chip=()=>{const e=eig(P);S.chip(e.real?`Eigenvalues ${e.l[0].toFixed(2)} and ${e.l[1].toFixed(2)}`:'No real eigenvectors: every vector gets rotated');};
+ draw();chip();
+ return {
+  param(k){if(k!=='mix'){chip();S.dirty();}draw();},
+  hl(){draw();},
+  update(dt){if(anim<0)return;anim+=dt*.6;const f=Math.min(1,anim);S.set('mix',f,true);draw();if(f>=1)anim=-1;},
+  plot(g,W,H){const L=30,Rr=W-14,top=14,base=H-16,lo=-3,hi=4,X=l=>L+(l-lo)/(hi-lo)*(Rr-L),tr=P.a+P.d,det=P.a*P.d-P.b*P.c,p=l=>l*l-tr*l+det;
+   let mx=1;for(let l=lo;l<=hi;l+=.05)mx=Math.max(mx,Math.abs(p(l)));const mid=(top+base)/2,Y=v=>mid-v/mx*(base-top)/2;
+   QO.line(g,[[L,mid],[Rr,mid]],'#3a4680');for(let l=lo;l<=hi;l++)QO.txt(g,String(l),X(l),base+8,'#a3aed0','center');QO.txt(g,'λ',Rr,mid-10,'#a3aed0','right');
+   const pts=[];for(let l=lo;l<=hi;l+=.02)pts.push([X(l),Y(p(l))]);QO.line(g,pts,'#bba8ff',1.8);
+   const e=eig(P);if(e.real)e.l.forEach(l=>{if(l<lo||l>hi)return;g.fillStyle='#ffd166';g.beginPath();g.arc(X(l),mid,5,0,7);g.fill();QO.txt(g,`λ = ${l.toFixed(2)}`,X(l),mid+14,'#ffd166','center');});
+   else QO.txt(g,'no real roots',W/2,top+4,'#ff6e5a','center');}};
+},
+live:P=>{const e=eig(P),tr=P.a+P.d,det=P.a*P.d-P.b*P.c;return {tr:tr.toFixed(2),det:det.toFixed(2),l:e.real?`${e.l[0].toFixed(3)} and ${e.l[1].toFixed(3)}`:'complex (no real eigenvectors)',herm:P.b===P.c?'yes: symmetric, so real eigenvalues and perpendicular eigenvectors':'no'};},
+tour:[
+ {s:'Next in the toolkit: vectors and matrices. Quantum states are vectors, and everything you can measure is described by a matrix. Here, each grey spoke is a vector on the unit circle.',a:S=>{S.preset(2,1,1,2);S.set('mix',0);}},
+ {s:'Now apply the matrix. Watch the circle stretch into an ellipse. Most spokes get pushed off their original line.',a:S=>S.play()},
+ {s:'But two directions only stretch, staying on their own line. These teal arrows are the eigenvectors. How much each one stretches is its eigenvalue: here three and one.'},
+ {s:'This matrix is symmetric, so its eigenvectors are perpendicular and its eigenvalues are real. Quantum observables always have this property, so measurement results are real numbers.'},
+ {s:'Try a rotation instead. Every vector turns, none stays on its line, so there are no real eigenvectors at all.',a:S=>{S.preset(0,-1,1,0);S.set('mix',0);S.play();}},
+ {s:'And here is Pauli X, the spin flip from Station 15. Its eigenvectors lie along the diagonals with eigenvalues plus and minus one: the two possible spin results along x.',a:S=>{S.preset(0,1,1,0);S.set('mix',0);S.play();}}],
+maths:[String.raw`
+<h3>Vectors that only stretch</h3>
+<p>A matrix $\KA$ transforms vectors. An eigenvector is one that comes out pointing along the same line, scaled by its eigenvalue:</p>
+$$\KA\Kv=\Klam\Kv$$
+<p>A $2\times2$ matrix has at most two independent eigenvectors.</p>
+<div class="live">Your matrix: eigenvalues <b data-live="l"></b>. Symmetric? <b data-live="herm"></b>.</div>`,
+String.raw`
+<h3>Finding eigenvalues</h3>
+<p>Rewrite $\KA\Kv=\Klam\Kv$ as $(\KA-\Klam\KI)\Kv=0$. A nonzero solution exists only if the matrix squashes some direction to nothing, so its determinant vanishes:</p>
+$$\det(\KA-\Klam\KI)=\Klam^2-(\mathrm{tr}\,\KA)\,\Klam+\det\KA=0$$
+<div class="live">Here $\mathrm{tr}\,\KA$ = <b data-live="tr"></b> and $\det\KA$ = <b data-live="det"></b>.</div>
+<p>The trace is the sum of the eigenvalues and the determinant is their product.</p>
+<h3>Inner products and length</h3>
+<p>The dot product $\mathbf u\cdot\Kv=u_1v_1+u_2v_2$ measures overlap: zero means perpendicular. For complex vectors, conjugate the first one: $\langle u,v\rangle=\sum u_i^*v_i$.</p>`,
+String.raw`
+<h3>Observables are Hermitian matrices</h3>
+<p>A Hermitian matrix equals its own conjugate transpose, $\KA=\KA^\dagger$ (for real matrices: symmetric). The spectral theorem guarantees:</p>
+<ul><li>its eigenvalues are real, so measurements give real numbers;</li><li>eigenvectors with different eigenvalues are orthogonal, so the outcomes are perfectly distinguishable;</li><li>the eigenvectors form a complete basis, so any state can be expanded in them.</li></ul>
+$$\KA=\sum_k\Klam_k\,|k\rangle\langle k|$$
+<p>Measuring $\KA$ gives one of the $\Klam_k$, with probability $|\langle k|\psi\rangle|^2$.</p>
+<h3>Infinite dimensions</h3>
+<p>A wave function is a vector with one component for every point $x$. The Hamiltonian is then an operator, and the time-independent Schrödinger equation $\hat H\psi=E\psi$ is an eigenvalue equation. Energy levels are eigenvalues.</p>`],
+deriveTitle:'Eigenvalues of a symmetric matrix',
+derive:[
+ {t:'Take a symmetric matrix:',m:String.raw`\KA=\begin{pmatrix}2&1\\1&2\end{pmatrix}`},
+ {t:String.raw`Subtract $\Klam$ down the diagonal and take the determinant:`,m:String.raw`\det(\KA-\Klam\KI)=(2-\Klam)^2-1`},
+ {t:'Your turn. Set it to zero. What are the eigenvalues?',q:{o:['$\\lambda=1$ and $\\lambda=3$','$\\lambda=2$ and $\\lambda=-2$','$\\lambda=0$ and $\\lambda=4$'],a:0,ok:'Right: $2-\\lambda=\\pm1$.',no:'Not quite. $(2-\\lambda)^2=1$ means $2-\\lambda=\\pm1$.'}},
+ {t:String.raw`For $\Klam=3$: $(\KA-3\KI)\Kv=0$ gives $-v_1+v_2=0$, so $\Kv\propto(1,1)$. For $\Klam=1$: $v_1+v_2=0$, so $\Kv\propto(1,-1)$.`,m:String.raw`\Kv_3=\tfrac{1}{\sqrt2}\begin{pmatrix}1\\1\end{pmatrix},\qquad\Kv_1=\tfrac{1}{\sqrt2}\begin{pmatrix}1\\-1\end{pmatrix}`},
+ {t:String.raw`Check: their dot product is $\tfrac12(1-1)=0$. Perpendicular, as the spectral theorem promises. Press "Symmetric" and look at the teal arrows.`}],
+myths:[
+ ['"Every matrix has real eigenvalues"','Rotations have none on the real plane (their eigenvalues are complex). Hermitian matrices are special: theirs are always real.'],
+ ['"An eigenvector has a fixed length"','Any multiple of an eigenvector is still one. Quantum mechanics picks the normalised one, of length 1.'],
+ ['"Eigenvalues are the diagonal entries"','Only for diagonal (or triangular) matrices. In general you must solve $\\det(A-\\lambda I)=0$.']],
+quiz:[
+ {q:'An eigenvector of $A$ is a vector that $A$…',o:['rotates by 90°','only stretches or flips','sends to zero'],a:1,e:'$Av=\\lambda v$.'},
+ {q:'For $A=\\begin{pmatrix}3&0\\\\0&5\\end{pmatrix}$ the eigenvalues are…',o:['3 and 5','8 and 15','0 and 8'],a:0,e:'A diagonal matrix has its eigenvalues on the diagonal.'},
+ {q:'The sum of the eigenvalues equals…',o:['the determinant','the trace','zero'],a:1,e:'Trace = sum, determinant = product.'},
+ {q:'Why must observables be Hermitian?',o:['So their eigenvalues are real','So they are easy to invert','So they commute with everything'],a:0,e:'Measurement results are real numbers.'},
+ {q:'A rotation by 90° in the plane has…',o:['two real eigenvectors','no real eigenvectors','infinitely many eigenvectors'],a:1,e:'Every vector is turned off its line.'}]
+});
+function eig(P){const tr=P.a+P.d,det=P.a*P.d-P.b*P.c,D=tr*tr/4-det;if(D<-1e-9)return {real:false};const s=Math.sqrt(Math.max(0,D)),l=[tr/2+s,tr/2-s];
+ const v=l.map(L=>{let x,y;if(Math.abs(P.b)>1e-9){x=P.b;y=L-P.a;}else if(Math.abs(P.c)>1e-9){x=L-P.d;y=P.c;}else{return Math.abs(L-P.a)<1e-9?[1,0]:[0,1];}const n=Math.hypot(x,y);return [x/n,y/n];});
+ if(Math.abs(l[0]-l[1])<1e-9&&Math.abs(P.b)<1e-9&&Math.abs(P.c)<1e-9)v[1]=[0,1];return {real:true,l,v};}
+</script>
+</body>
+</html>

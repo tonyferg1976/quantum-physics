@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-<div class="wrap top"><a class="brand" href="index.html"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#38d9c6" stroke-width="2"/><ellipse cx="13" cy="13" rx="11" ry="4" fill="none" stroke="#ff6e5a" stroke-width="1.5" transform="rotate(35 13 13)"/><circle cx="13" cy="13" r="2.5" fill="#ffd166"/></svg>Quantum Observatory</a><span class="jl">20 stations in 5 acts</span></div>
+<div class="wrap top"><a class="brand" href="index.html"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#38d9c6" stroke-width="2"/><ellipse cx="13" cy="13" rx="11" ry="4" fill="none" stroke="#ff6e5a" stroke-width="1.5" transform="rotate(35 13 13)"/><circle cx="13" cy="13" r="2.5" fill="#ffd166"/></svg>Quantum Observatory</a><span class="jl">20 stations in 5 acts, plus a Maths Toolkit</span></div>
 <main>
 <section class="wrap hero">
  <div>
@@ -48,6 +48,7 @@
  </div>
  <div class="map" aria-label="Journey map"><svg id="map" viewBox="0 0 640 380" preserveAspectRatio="xMidYMid meet"></svg></div>
 </section>
+<section class="wrap acts" id="tkit"></section>
 <section class="wrap acts" id="acts"></section>
 </main>
 <p class="wrap foot">Built as an open educational project. Physics content should be reviewed by a lecturer before classroom use.</p>
@@ -65,6 +66,8 @@ document.getElementById('defs').innerHTML=QO.PHI;
 const prog=QO.progress(),S=QO.stations;
 const done=S.filter(s=>prog[s.slug]&&prog[s.slug].done);document.getElementById('ndone').textContent=done.length;
 const nxt=S.find(s=>!(prog[s.slug]&&prog[s.slug].done));document.getElementById('nnext').textContent=nxt?nxt.n:'All done';
+const tkb=['Arrows with a length and an angle: the language of amplitudes.','Matrices, eigenvectors and why measurements give real numbers.','Kets, bras and brackets: reading quantum notation fluently.','How the Schrödinger equation is solved, and why energies come in levels.','Building any shape from waves, and the road to momentum space.','Means, spreads and the bell curve behind every prediction.','Combining systems, and the maths of entanglement.'];
+document.getElementById('tkit').innerHTML=`<div class="act"><div><div class="n">Before you start, or any time</div><h2>Maths Toolkit</h2><p style="color:var(--mute);font-size:14px;margin:6px 0 0">Seven short rooms on the maths the stations use. Each station links to the ones it needs.</p></div><div class="cards">${QO.toolkit.map((t,i)=>`<a class="card" href="${QO.tkUrl(t)}" style="--c:#eaf0ff"><span class="no">${t.n}</span><h3>${QO.esc(t.title)}</h3><p>${tkb[i]}</p>${prog['tk-'+t.slug]&&prog['tk-'+t.slug].done?'<span class="done">Complete</span>':''}</a>`).join('')}</div></div>`;
 document.getElementById('acts').innerHTML=QO.acts.map((a,i)=>`<div class="act"><div><div class="n">Act ${i+1}</div><h2>${a}</h2></div><div class="cards">${S.filter(s=>s.act===i+1).map(s=>`<a class="card" href="${QO.url(s)}" style="--c:${colors[i]}"><span class="no">${s.n}</span><h3>${QO.esc(s.title)}</h3><p>${blurbs[s.n-1]}</p>${prog[s.slug]&&prog[s.slug].done?'<span class="done">Complete</span>':''}</a>`).join('')}</div></div>`).join('');
 // journey map: a winding path through 20 stations
 const pts=S.map(s=>{const row=s.act-1,inAct=S.filter(t=>t.act===s.act),col=inAct.indexOf(s),k=inAct.length,step=440/(k-1),x=row%2?540-col*step:100+col*step;return [x,62+row*72];});

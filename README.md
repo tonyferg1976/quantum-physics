@@ -14,12 +14,16 @@ An interactive 3D journey through 20 core concepts of quantum physics, built for
 | 4. Atoms and spin | 14 Hydrogen orbitals · 15 Spin and Stern–Gerlach · 16 Pauli exclusion and the periodic table |
 | 5. The deep end | 17 Entanglement · 18 Bell's theorem · 19 Decoherence · 20 Qubits and quantum gates |
 
+## Maths Toolkit
+
+Seven short rooms on the maths the stations use, built on the same engine: T1 Complex numbers and phase · T2 Vectors, matrices and eigenvalues · T3 Dirac notation and Hilbert space · T4 Differential equations · T5 Fourier transforms · T6 Probability and statistics · T7 Tensor products. Each station's maths tab links to the rooms it relies on.
+
 ## How it's built
 
 - `index.html` is the observatory map, with the journey path and saved progress.
 - `assets/station.js` is the shared engine: page layout, Three.js scene and camera, narrator (browser speech synthesis with captions), KaTeX maths rendered as native MathML with symbols linked to the scene, derivation stepper, quiz and progress tracking. It also has physics helpers: a Crank–Nicolson Schrödinger solver, complex wave-function ribbons and a Bloch sphere.
 - `assets/station.css` is the shared look.
-- `stations/NN-name/index.html` holds each station's content and simulation as one `QO.station({...})` call.
+- `stations/NN-name/index.html` holds each station's content and simulation as one `QO.station({...})` call; `toolkit/N-name/index.html` does the same for the toolkit rooms (with `series:'toolkit'`).
 
 No build step. Three.js r128 and KaTeX 0.16.9 load from cdnjs.
 
