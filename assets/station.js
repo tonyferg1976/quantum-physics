@@ -18,7 +18,8 @@ QO.stations=[
  [14,'hydrogen','Hydrogen orbitals',4],[15,'spin','Spin and the Stern–Gerlach experiment',4],[16,'pauli','Pauli exclusion and the periodic table',4],
  [17,'entanglement','Entanglement',5],[18,'bell','Bell\'s theorem',5],[19,'decoherence','Decoherence',5],[20,'qubits','Qubits and quantum gates',5]
 ].map(([n,slug,title,act])=>({n,slug,title,act,dir:String(n).padStart(2,'0')+'-'+slug}));
-QO.url=s=>QO.root+'stations/'+s.dir+'/';
+QO.url=s=>QO.root+'stations/'+s.dir+'/index.html';
+QO.home=()=>QO.root+'index.html';
 
 QO.store=ns=>({get(k,d){try{const v=localStorage.getItem('qo.'+ns+'.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('qo.'+ns+'.'+k,JSON.stringify(v));}catch(e){}}});
 const gstore=QO.store('global');
@@ -135,11 +136,11 @@ QO.station=function(cfg){
  const ph=cfg.plotH||0;
  $('#app').innerHTML=`
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">${PHI}</svg>
-<div class="wrap top"><a class="brand" href="${QO.root}">${LOGO}Quantum Observatory</a>
+<div class="wrap top"><a class="brand" href="${QO.home()}">${LOGO}Quantum Observatory</a>
  <nav class="journey" aria-label="All stations">${QO.stations.map(s=>`<a href="${QO.url(s)}" class="${s===me?'now':prog[s.slug]&&prog[s.slug].done?'done':''}" title="${s.n}. ${esc(s.title)}" aria-label="Station ${s.n}: ${esc(s.title)}"></a>`).join('')}</nav>
  <span class="jl">Act ${me.act}: ${QO.acts[me.act-1]}. Station ${me.n} of 20</span></div>
 <div class="wrap head"><div><h1>${esc(me.title)}</h1><p>${cfg.lede}</p></div>
- <nav class="nav" aria-label="Station navigation">${prev?`<a href="${QO.url(prev)}">← ${prev.n}. ${esc(prev.title)}</a>`:''}<a href="${QO.root}">Observatory map</a>${next?`<a href="${QO.url(next)}">${next.n}. ${esc(next.title)} →</a>`:''}</nav></div>
+ <nav class="nav" aria-label="Station navigation">${prev?`<a href="${QO.url(prev)}">← ${prev.n}. ${esc(prev.title)}</a>`:''}<a href="${QO.home()}">Observatory map</a>${next?`<a href="${QO.url(next)}">${next.n}. ${esc(next.title)} →</a>`:''}</nav></div>
 <main class="wrap app">
  <div class="left">
   <div class="scene" id="scene" style="--ph:${ph}px">
