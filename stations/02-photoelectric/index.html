@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'photoelectric',
+lede:'Shine light on a metal and electrons fly off, but only if the colour is right. Brightness doesn\'t help. Einstein\'s explanation turned light into particles.',
+sceneLabel:'A lamp shining on a metal plate, with electrons flying to a collector',
+params:{lam:400,I:60,phi:2.3,V:0},
+sym:{
+ f:{tex:'f',c:'#ff6e5a',name:'light frequency',tip:P=>`f = ${(299.79/P.lam).toFixed(2)} PHz (λ = ${P.lam} nm)`},
+ h:{tex:'h',c:'#38d9c6',name:'Planck\'s constant',tip:()=>'h = 4.136 × 10⁻¹⁵ eV s'},
+ phi:{tex:'\\phi',c:'#bba8ff',name:'work function',tip:P=>`φ = ${P.phi} eV`},
+ K:{tex:'K_{\\max}',c:'#ffd166',name:'max kinetic energy',tip:P=>{const k=1239.8/P.lam-P.phi;return k>0?`K_max = ${k.toFixed(2)} eV`:'No electrons: hf is below φ';}},
+ V:{tex:'V_s',c:'#ff9bd2',name:'stopping voltage',tip:P=>`Retarding voltage ${P.V.toFixed(2)} V`}},
+controls:[
+ {k:'lam',sym:'f',label:'wavelength of light',min:100,max:700,step:5,fmt:v=>v+' nm'},
+ {k:'I',label:'Brightness',color:'#eaf0ff',min:0,max:100,step:1,fmt:v=>v+'%'},
+ {k:'phi',sym:'phi',label:'metal',type:'select',opts:[[2.1,'Caesium, φ ≈ 2.1 eV'],[2.3,'Sodium, φ ≈ 2.3 eV'],[4.3,'Zinc, φ ≈ 4.3 eV'],[5.6,'Platinum, φ ≈ 5.6 eV']]},
+ {k:'V',sym:'V',label:'retarding voltage',min:0,max:8,step:.05,fmt:v=>v.toFixed(2)+' V'}],
+buttons:[{id:'red',label:'Red light',on:S=>S.set('lam',650)},{id:'violet',label:'Violet light',on:S=>S.set('lam',400)},{id:'uv',label:'Ultraviolet',on:S=>S.set('lam',200)}],
+note:'The retarding voltage pushes electrons back towards the plate. Raise it until the current stops: that voltage measures the fastest electrons\' energy.',
+plotH:120,plotLabel:'Maximum electron energy against light frequency',
+camera:{az:.55,el:.42,r:14,target:[-1,1.6,0]},
+sim(T,scene,S){
+ const P=S.P,D=5.4,ks=2.6;
+ const Eph=()=>1239.8/P.lam,Kmax=()=>Eph()-P.phi;
+ const plateMat=new T.MeshStandardMaterial({color:0x8a8fb0,metalness:.85,roughness:.3,emissive:0});
+ const plate=new T.Mesh(new T.BoxGeometry(.25,3.2,3.2),plateMat);plate.position.set(1.6,1.6,0);scene.add(plate);
+ const colMat=new T.MeshStandardMaterial({color:0x3a4680,metalness:.5,roughness:.5,transparent:true,opacity:.75,emissive:0});
+ const coll=new T.Mesh(new T.BoxGeometry(.12,3.2,3.2),colMat);coll.position.set(1.6-D-.1,1.6,0);scene.add(coll);
+ const l1=QO.label(T,'metal plate','#a3aed0',.38);l1.position.set(1.6,3.6,0);scene.add(l1);const l2=QO.label(T,'collector','#a3aed0',.38);l2.position.set(coll.position.x,3.6,0);scene.add(l2);
+ const lamp=new T.Group();const body=new T.Mesh(new T.CylinderGeometry(.4,.6,1.2,24),new T.MeshStandardMaterial({color:0x2a3370,metalness:.6,roughness:.4}));lamp.add(body);
+ const bulbMat=new T.MeshBasicMaterial({color:0xffffff});const bulb=new T.Mesh(new T.SphereGeometry(.38,20,14),bulbMat);bulb.position.y=.7;lamp.add(bulb);lamp.position.set(-1.2,6.2,1.5);lamp.lookAt(1.5,1.6,0);lamp.rotateX(Math.PI/2);scene.add(lamp);
+ const src=new T.Vector3(-1.2,5.6,1.4),tgt=new T.Vector3(1.45,1.6,0);
+ const beamMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,blending:T.AdditiveBlending,depthWrite:false});const beam=QO.rod(T,src,tgt,.9,0xffffff,.07);beam.material=beamMat;scene.add(beam);
+ // pools
+ const mk=(n,r,c)=>{const g=new T.SphereGeometry(r,8,6),a=[];for(let i=0;i<n;i++){const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));m.visible=false;scene.add(m);a.push({m,v:new T.Vector3(),t:0,ok:false});}return a;};
+ const phs=mk(160,.09,0xffffff),els=mk(300,.075,0x9bf0e4);let pi=0,ei=0,acc=0,hits=[];
+ function colour(){const c=QO.wavelengthRGB(P.lam);if(c){bulbMat.color.setRGB(c[0],c[1],c[2]);beamMat.color.setRGB(c[0],c[1],c[2]);}else{bulbMat.color.setHex(P.lam<380?0xc9b8ff:0x8a3a3a);beamMat.color.setHex(P.lam<380?0x8a70ff:0x5a2020);}beamMat.opacity=.02+.08*P.I/100;phs.forEach(p=>p.m.material.color.copy(bulbMat.color));}
+ function photon(){const p=phs[pi=(pi+1)%phs.length];p.m.visible=true;p.t=0;p.m.position.copy(src);const end=tgt.clone().add(new T.Vector3(0,(Math.random()-.5)*2.4,(Math.random()-.5)*2.4));p.end=end;p.v.subVectors(end,src).multiplyScalar(1/.6);}
+ function electron(at){const K=Kmax();if(K<=0||Math.random()>.35)return;const e=els[ei=(ei+1)%els.length],ke=K*Math.sqrt(Math.random());e.m.visible=true;e.t=0;e.m.position.copy(at);e.m.position.x=1.42;
+  const sp=ks*Math.sqrt(ke),th=(Math.random()-.5)*.6,ph=(Math.random()-.5)*.6;e.v.set(-Math.cos(th)*Math.cos(ph),Math.sin(ph),Math.sin(th)).multiplyScalar(sp);}
+ let I2=0;const chip=()=>{const now=performance.now();hits=hits.filter(t=>now-t<2000);S.chip(Kmax()>0?`Current: ${(hits.length/2).toFixed(0)} electrons per second reach the collector`:'No electrons emitted: each photon carries too little energy');};
+ colour();
+ return {
+  param(k){colour();},
+  hl(k){plateMat.emissive.setHex(k==='phi'?0x3a2a80:0);colMat.emissive.setHex(k==='V'?0x6a2050:0);beamMat.opacity=k==='f'?.25:.02+.08*P.I/100;S.dirty();},
+  update(dt,t){acc+=dt*P.I*.9;while(acc>=1){acc--;photon();}
+   for(const p of phs){if(!p.m.visible)continue;p.t+=dt;p.m.position.addScaledVector(p.v,dt);if(p.t>=.6){p.m.visible=false;electron(p.end);}}
+   const a=ks*ks*P.V/(2*D);
+   for(const e of els){if(!e.m.visible)continue;e.t+=dt;e.v.x+=a*dt;e.m.position.addScaledVector(e.v,dt);e.m.material.opacity=S.hl==='K'?1:.85;
+    if(e.m.position.x<=coll.position.x+.1){e.m.visible=false;hits.push(performance.now());}else if(e.m.position.x>1.5||e.t>6)e.m.visible=false;}
+   I2+=dt;if(I2>.25){I2=0;chip();}},
+  plot(g,W,H){const L=46,Rr=W-16,top=18,base=H-24,fx=f=>L+f/3*(Rr-L),ey=e=>base-e/10*(base-top);
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.line(g,[[L,top],[L,base]],'#3a4680');for(let f=0;f<=3;f+=.5)QO.txt(g,f.toFixed(1),fx(f),base+12,'#a3aed0','center');QO.txt(g,'f (PHz)',Rr,base+12,'#a3aed0','right');
+   for(let e=0;e<=10;e+=5)QO.txt(g,e+' eV',L-6,ey(e),'#a3aed0','right');
+   const hP=4.1357;[2.1,2.3,4.3,5.6].forEach(w=>{if(w===P.phi)return;const f0=w/hP;QO.line(g,[[fx(f0),base],[fx(3),ey(hP*3-w)]],'rgba(187,168,255,.22)',1);});
+   const f0=P.phi/hP,on=S.hl==='h';QO.line(g,[[fx(f0),base],[fx(3),ey(Math.min(10,hP*3-P.phi))]],'#bba8ff',on?3:2);
+   QO.txt(g,on?'slope = h':'',fx(2.2),ey(hP*2.2-P.phi)-12,'#38d9c6');
+   g.fillStyle='#bba8ff';g.beginPath();g.arc(fx(f0),base,4,0,7);g.fill();QO.txt(g,'threshold f₀',fx(f0),base-12,'#bba8ff','center');
+   const f=299.79/P.lam,K=hP*f-P.phi;g.fillStyle=K>0?'#ffd166':'#ff6e5a';g.beginPath();g.arc(fx(f),K>0?ey(K):base,6,0,7);g.fill();
+   QO.txt(g,K>0?`your light: K_max = ${K.toFixed(2)} eV`:'your light: below threshold',Math.min(fx(f)+10,Rr-170),K>0?ey(K)-12:base-26,K>0?'#ffd166':'#ff6e5a');}};
+},
+live:P=>{const E=1239.8/P.lam,K=E-P.phi;return {E:E.toFixed(2)+' eV',K:K>0?K.toFixed(2)+' eV':'none (below threshold)',v:K>0?(Math.sqrt(2*K*1.602e-19/9.109e-31)/1000).toFixed(0)+' km/s':'n/a',l0:(1239.8/P.phi).toFixed(0)+' nm',Vs:K>0?K.toFixed(2)+' V':'0 V'};},
+tour:[
+ {s:'Welcome to Station 2. In 1887 Heinrich Hertz noticed that ultraviolet light helps sparks jump, because light knocks electrons out of metal. What happened next made no classical sense.',a:S=>{S.set('phi',2.3);S.set('V',0);}},
+ {s:'Here is a sodium plate under bright red light, at full brightness. Watch the plate. Nothing comes out.',a:S=>{S.set('lam',650);S.set('I',100);}},
+ {s:'Classically, light is a wave carrying energy smoothly. A bright enough wave, or a long enough wait, should shake electrons loose. But no electrons ever appear, however long you wait.'},
+ {s:'Now switch to violet light, and make it dim. Electrons fly off immediately, even though far less energy is arriving each second.',a:S=>{S.set('lam',400);S.set('I',20);}},
+ {s:'Turn the brightness back up. You get more electrons, but not faster ones. Brightness controls how many. Colour controls how energetic.',a:S=>S.set('I',100)},
+ {s:'Einstein explained it in 1905. Light arrives as photons, each carrying energy h times f. One photon frees one electron, but only if it beats the metal\'s grip, the work function. Let\'s measure the fastest electrons by pushing back with a voltage.',a:S=>S.set('V',.75)},
+ {s:'At about 0.8 volts the current dies: no electron has more than 0.8 electronvolts of kinetic energy. This is the result that won Einstein his Nobel Prize. Open the maths tab.',a:S=>{S.set('V',.8);S.ping('maths');}}],
+maths:[String.raw`
+<h3>One photon, one electron</h3>
+<p>Light of frequency $\Kf$ comes in photons, each carrying energy $\Kh\Kf$. An electron needs at least the work function $\Kphi$ to escape. Whatever is left over becomes kinetic energy:</p>
+$$\KK=\Kh\Kf-\Kphi$$
+<p>Below the threshold frequency $f_0=\Kphi/\Kh$ nothing happens, however bright the light.</p>
+<div class="live">Each photon carries <b data-live="E"></b>. The fastest electrons get <b data-live="K"></b>, moving at about <b data-live="v"></b>. This metal needs light shorter than <b data-live="l0"></b>.</div>`,
+String.raw`
+<h3>Measuring it: the stopping voltage</h3>
+<p>A retarding voltage $\KV$ does work $e\KV$ against each electron. The current stops when even the fastest electrons are turned back:</p>
+$$e\KV=\KK=\Kh\Kf-\Kphi\quad\Rightarrow\quad \KV=\frac{\Kh}{e}\Kf-\frac{\Kphi}{e}$$
+<p>Plotting $\KV$ against $\Kf$ gives a straight line with slope $\Kh/e$, the same for every metal. Robert Millikan set out to disprove Einstein and in 1916 confirmed this line, measuring $\Kh$ to within about half a percent.</p>
+<div class="live">For your settings the current should stop at <b data-live="Vs"></b>.</div>`,
+String.raw`
+<h3>Why the wave picture fails: the time delay</h3>
+<p>Suppose light were a smooth wave of intensity $I=1\ \text{W m}^{-2}$ and an electron could soak up the energy falling on an area of one atom, $A\approx(0.1\ \text{nm})^2=10^{-20}\ \text{m}^2$. To collect $\Kphi=2.3\ \text{eV}\approx3.7\times10^{-19}\ \text{J}$ it would need</p>
+$$t=\frac{\Kphi}{IA}\approx\frac{3.7\times10^{-19}}{10^{-20}}\ \text{s}\approx 37\ \text{s}$$
+<p>Experiments see emission within nanoseconds. Energy arrives in lumps, not as a smooth trickle.</p>
+<h3>Counting photons</h3>
+<p>A beam of power $P$ at wavelength $\lambda$ delivers $N=P\lambda/(\Kh c)$ photons per second. A 1 mW violet laser at 400 nm sends about $2\times10^{15}$ photons each second, which is why light looks continuous to us.</p>
+<h3>Momentum too</h3>
+<p>Photons also carry momentum $p=\Kh/\lambda$. Arthur Compton confirmed this in 1923 by scattering X-rays off electrons, measuring the shift $\Delta\lambda=\frac{\Kh}{m_ec}(1-\cos\theta)$.</p>`],
+deriveTitle:'Derive the photoelectric equation',
+derive:[
+ {t:String.raw`A photon of frequency $\Kf$ delivers all its energy to a single electron:`,m:String.raw`E_{\text{photon}}=\Kh\Kf`},
+ {t:String.raw`The least-bound electrons need energy $\Kphi$ to leave the surface. Energy conservation for those electrons gives the maximum kinetic energy:`,m:String.raw`\Kh\Kf=\Kphi+\KK`},
+ {t:'Your turn. What is the threshold frequency $f_0$, below which no electrons emerge?',q:{o:['$f_0=\\phi/h$','$f_0=h/\\phi$','$f_0=\\phi h$'],a:0,ok:'Right: setting $K_{\\max}=0$ gives $hf_0=\\phi$.',no:'Not quite. Set $K_{\\max}=0$ in $hf=\\phi+K_{\\max}$ and solve for $f$.'}},
+ {t:String.raw`The stopping voltage turns back the fastest electrons, so $e\KV=\KK$:`,m:String.raw`\KV=\frac{\Kh}{e}\left(\Kf-f_0\right)`},
+ {t:String.raw`Measure $\KV$ at several frequencies. The slope of the line is $\Kh/e$ and the intercept on the frequency axis is $f_0$. One experiment gives you Planck's constant.`,m:String.raw`\text{slope}=\frac{\Kh}{e}\approx4.14\times10^{-15}\ \text{V s}`}],
+myths:[
+ ['"Brighter light gives faster electrons"','Brightness means more photons per second, so more electrons, but each photon still has the same energy $hf$. Only the colour (frequency) changes how fast they come out.'],
+ ['"An electron can save up energy from several photons"','In ordinary light each electron absorbs one photon or none. (Extremely intense lasers can drive rare multiphoton processes, but that is a different regime.)'],
+ ['"The photoelectric effect proves light is only a particle"','Light still interferes and diffracts like a wave. Quantum theory describes it with one object that shows both behaviours, depending on the experiment.']],
+quiz:[
+ {q:'Red light fails to free electrons from a metal. What will work?',o:['Brighter red light','Waiting longer','Shorter-wavelength light'],a:2,e:'Only photons with $hf>\\phi$ can free an electron, so you need higher frequency, which means shorter wavelength.'},
+ {q:'You double the brightness of light above the threshold. What changes?',o:['The number of electrons doubles','The electrons\' maximum speed doubles','Nothing'],a:0,e:'Twice the photons free twice the electrons, each with the same $K_{\\max}$.'},
+ {q:'Light of 4.0 eV photons hits a metal with $\\phi=2.3$ eV. What is $K_{\\max}$?',o:['6.3 eV','1.7 eV','2.3 eV'],a:1,e:'$K_{\\max}=4.0-2.3=1.7$ eV.'},
+ {q:'A graph of stopping voltage against frequency has slope…',o:['$\\phi/e$','$h/e$','$e/h$'],a:1,e:'$V_s=(h/e)f-\\phi/e$. The slope is the same for every metal.'},
+ {q:'Who won a Nobel Prize for explaining this effect?',o:['Max Planck','Albert Einstein','Niels Bohr'],a:1,e:'Einstein\'s 1921 Nobel Prize was awarded for the photoelectric effect, not relativity.'}]
+});
+</script>
+</body>
+</html>
