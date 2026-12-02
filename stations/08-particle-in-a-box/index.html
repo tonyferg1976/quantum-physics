@@ -46,7 +46,7 @@ sim(T,scene,S){
   for(let i=0;i<N;i++){const u=(xs[i]+W/2)/W;const p1=A*Math.sin(n1*Math.PI*u),w1=n1*n1*om1*t;let r=p1*Math.cos(w1),m=-p1*Math.sin(w1);
    if(mix){const p2=A*Math.sin(n2*Math.PI*u),w2=n2*n2*om1*t;r=(r+p2*Math.cos(w2))/Math.SQRT2;m=(m-p2*Math.sin(w2))/Math.SQRT2;}
    re[i]=r;im[i]=m;rho[i]=r*r+m*m;}
-  rib.update(xs,re,im,2.6,2);fill.update(xs,rho,6);}
+  rib.update(xs,re,im,3.2,2);fill.update(xs,rho,3.4);}
  const chip=()=>S.chip(P.mode==='eigen'?`Stationary state n = ${P.n}: |ψ|² never changes`:`Superposition: |ψ|² sloshes with period ${(4.1357/(0.376*(2*P.n+1)/P.L/P.L)).toFixed(1)} fs`);
  draw(0);chip();
  return {
@@ -55,8 +55,8 @@ sim(T,scene,S){
   update(dt,t){draw(t);},
   plot(g,W2,H){const L0=56,Rr=W2-14,top=14,base=H-14,E1=.376/P.L/P.L,Emax=E1*36,Y=E=>base-E/Emax*(base-top),xm=L0+(Rr-L0)*.45;
    QO.txt(g,'0 eV',L0-6,base,'#a3aed0','right');
-   for(let k=1;k<=6;k++){const E=E1*k*k,on=k===P.n||(P.mode==='mix'&&k===P.n+1);QO.line(g,[[L0,Y(E)],[xm,Y(E)]],on?'#ffd166':'rgba(255,209,102,.35)',on?(S.hl==='E'?3:2.2):1.2);
-    QO.txt(g,`n=${k}  ${E<1?E.toFixed(3):E.toFixed(2)} eV`,xm+8,Y(E),on?'#ffd166':'#a3aed0');}
+   let lastY=1e9;for(let k=1;k<=6;k++){const E=E1*k*k,on=k===P.n||(P.mode==='mix'&&k===P.n+1);QO.line(g,[[L0,Y(E)],[xm,Y(E)]],on?'#ffd166':'rgba(255,209,102,.35)',on?(S.hl==='E'?3:2.2):1.2);
+    if(lastY-Y(E)>=13||on){QO.txt(g,`n=${k}  ${E<1?E.toFixed(3):E.toFixed(2)} eV`,xm+8,Y(E),on?'#ffd166':'#a3aed0');lastY=Y(E);}}
    QO.txt(g,'spacing grows as n²',Rr,top,'#a3aed0','right');}};
 },
 live:P=>{const E1=.376/P.L/P.L,En=E1*P.n*P.n;return {E1:E1.toFixed(3)+' eV',En:En.toFixed(3)+' eV',T:(4.1357/(E1*3)).toFixed(2)+' fs',lam:(1239.8/(E1*3)).toFixed(0)+' nm'};},

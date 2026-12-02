@@ -43,8 +43,8 @@ button,select{font:inherit;color:inherit}
 .chip{background:rgba(8,11,28,.82);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;text-align:right}
 .chip:empty{display:none}
 .chip[hidden]{display:none}
-.hint{position:absolute;right:12px;font-size:13px;color:var(--mute)}
-.plotlab{position:absolute;left:12px;font-size:13px;color:var(--mute)}
+.hint{position:absolute;right:12px;font-size:13px;color:var(--mute);max-width:38%;text-align:right}
+.plotlab{position:absolute;left:12px;font-size:13px;color:var(--mute);max-width:58%}
 #glfail[hidden]{display:none}
 #glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
 .ctrl{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}

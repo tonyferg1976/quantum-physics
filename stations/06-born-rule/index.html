@@ -37,7 +37,7 @@ buttons:[{id:'m1',label:'Measure once',hot:true,on:S=>S.measure(1)},{id:'m300',l
 modes:{k:'state',label:'State',opts:[['gauss','One packet'],['two','Two packets']]},
 note:'Units with ħ = m = 1. Colour around the ribbon shows the phase of ψ; the ribbon\'s distance from its axis is |ψ|.',
 plotH:90,plotLabel:'Measured positions (bars) against |ψ|² (line)',
-camera:{az:.35,el:.32,r:12.5,target:[0,1.5,0]},
+camera:{az:.3,el:.3,r:10.5,target:[0,1.4,-.6]},
 sim(T,scene,S){
  const P=S.P,N=400,X0=-10,X1=10,sc=.6,xs=new Float64Array(N),re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N),dx=(X1-X0)/(N-1);
  for(let i=0;i<N;i++)xs[i]=X0+i*dx;const sx=xs.map(x=>x*sc);

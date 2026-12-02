@@ -33,8 +33,8 @@ controls:[
 buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'reset',label:'Restart',on:S=>S.restart()}],
 modes:{k:'pot',label:'Landscape',opts:[['free','Free space'],['step','Step'],['well','Harmonic well']]},
 note:'Solved with the Crank–Nicolson method on 700 grid points, with ħ = m = 1. The white dot is a classical particle with the same starting position and momentum.',
-plotH:96,plotLabel:'Average position ⟨x⟩ over time (gold) against the classical particle (white)',
-camera:{az:.25,el:.38,r:15,target:[0,1.3,0]},
+plotH:96,plotLabel:'⟨x⟩ over time: quantum (gold), classical (white)',
+camera:{az:.25,el:.34,r:12,target:[-1,1.3,-.6]},
 sim(T,scene,S){
  const P=S.P,N=700,X0=-25,X1=25,sc=.3,cn=QO.CN(N,X0,X1,.02),sx=Array.from(cn.xs,x=>x*sc),rho=new Float64Array(N),Vd=new Float64Array(N),w=.3;
  const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2.4,.4);scene.add(fill);const vfill=QO.fill(T,N,0xbba8ff,-2.45,.28);scene.add(vfill);
@@ -48,7 +48,7 @@ sim(T,scene,S){
  const F=x=>P.pot==='well'?-w*w*x:0;
  function restart(){for(let j=0;j<N;j++){cn.V[j]=Vf(cn.xs[j]);Vd[j]=Math.min(cn.V[j],6);}cn.prep();const x0=P.pot==='well'?-6:-10;cn.gauss(x0,P.sig,P.pot==='well'?0:P.k0);
   t=0;cx=x0;cv=P.pot==='well'?0:P.k0;hist=[];vfill.update(sx,Vd,vS);const E=cn.energy();eline.position.y=Math.min(6,E)*vS;eline.visible=true;draw();S.dirty();}
- function draw(){let mx=0;for(let j=0;j<N;j++){rho[j]=cn.re[j]**2+cn.im[j]**2;}fill.update(sx,rho,5);rib.update(sx,cn.re,cn.im,2.2,1.6);ball.position.set(cx*sc,1.6,0);}
+ function draw(){let mx=0;for(let j=0;j<N;j++){rho[j]=cn.re[j]**2+cn.im[j]**2;}fill.update(sx,rho,9);rib.update(sx,cn.re,cn.im,3.6,1.6);ball.position.set(cx*sc,1.6,0);}
  S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.restart=()=>{restart();if(!run)S.toggle();};
  restart();
  const chip=()=>S.chip(`t = ${t.toFixed(1)}, total probability ${cn.norm().toFixed(4)}, ⟨E⟩ = ${cn.energy().toFixed(3)}`);
@@ -60,7 +60,7 @@ sim(T,scene,S){
       if(P.pot==='step'){const nx=cx+cv*h;if(cx<0&&nx>=0&&cv*cv/2<P.V0){cv=-cv;}else cx=nx;}else{const a=F(cx);cx+=cv*h+.5*a*h*h;cv+=.5*(a+F(cx))*h;}
       if(cx<X0){cx=2*X0-cx;cv=-cv;}if(cx>X1){cx=2*X1-cx;cv=-cv;}}
      t+=n*.02;draw();hist.push([t,cn.mean(),cx]);if(hist.length>800)hist.shift();S.dirty();if(Math.random()<.2)chip();}}},
-  plot(g,W,H){const L=36,Rr=W-12,top=14,base=H-16,tmax=Math.max(10,t),X=x=>L+(x/tmax)*(Rr-L),Y=x=>top+(1-(x-X0)/(X1-X0))*(base-top);
+  plot(g,W,H){const L=36,Rr=W-12,top=14,base=H-16,tmax=Math.max(10,t),X=x=>L+(x/tmax)*(Rr-L),Y=x=>top+(1-(Math.max(-15,Math.min(15,x))+15)/30)*(base-top);
    QO.line(g,[[L,Y(0)],[Rr,Y(0)]],'#2a3370');QO.txt(g,'x=0',L-4,Y(0),'#a3aed0','right');QO.txt(g,'time →',Rr,base+8,'#a3aed0','right');
    if(hist.length>1){QO.line(g,hist.map(h=>[X(h[0]),Y(h[2])]),'rgba(255,255,255,.8)',1.4,[4,3]);QO.line(g,hist.map(h=>[X(h[0]),Y(h[1])]),'#ffd166',2);}}};
 },
