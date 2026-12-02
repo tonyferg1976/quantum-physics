@@ -35,7 +35,7 @@ buttons:[{id:'i',label:'Multiply by i',on:S=>{S.set('mode','mult');S.set('r2',1)
 modes:{k:'mode',label:'Operation',opts:[['mult','z₁ × z₂'],['add','z₁ + z₂'],['spin','Spin e^{iωt}']]},
 note:'Coral is z₁, teal is z₂, gold is the result. In "Spin" mode z₁ rotates as e^{iωt}; its shadow on each axis traces a cosine and a sine, and drawn out in time it makes the helix you saw on the wave-function ribbons.',
 plotH:96,plotLabel:'Real part (coral) and imaginary part (teal) as the angle turns',
-camera:{az:.5,el:.35,r:9,target:[0,0,-1.5],grid:false},
+camera:{az:.25,el:.22,r:9.5,target:[0,0,-1.2],grid:false},
 sim(T,scene,S){
  const P=S.P,R=1.5,V=(x,y,z)=>new T.Vector3(x*R,y*R,z||0);
  scene.add(new T.GridHelper(8,16,0x2a3370,0x161d44).rotateX(Math.PI/2));

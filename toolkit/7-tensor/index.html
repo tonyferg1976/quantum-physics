@@ -33,13 +33,13 @@ controls:[
 buttons:[{id:'prod',label:'Product state',on:S=>{S.set('e',0);S.set('ta',90);S.set('tb',0);}},{id:'bell',label:'Bell state',on:S=>S.set('e',1)},{id:'half',label:'Partly entangled',on:S=>{S.set('ta',0);S.set('tb',0);S.set('e',.5);}}],
 note:'Real amplitudes, so a qubit at angle θ is cos(θ/2)|0⟩ + sin(θ/2)|1⟩. Bar height is the size of each amplitude; coral bars are positive, teal negative. The small arrows show each qubit on its own: full length for a product state, shrinking to nothing when fully entangled.',
 plotH:90,plotLabel:'Entanglement meter: concurrence C from 0 (separable) to 1 (maximal)',
-camera:{az:.6,el:.5,r:11,target:[0,.8,0]},
+camera:{az:.25,el:.45,r:12.5,target:[0,1,-1]},
 sim(T,scene,S){
  const P=S.P,labels=['|00⟩','|01⟩','|10⟩','|11⟩'],pos=[[-1,-1],[1,-1],[-1,1],[1,1]],bars=[];
  const mU=new T.MeshStandardMaterial({color:0xff6e5a,metalness:.2,roughness:.4}),mD=new T.MeshStandardMaterial({color:0x38d9c6,metalness:.2,roughness:.4});
  pos.forEach(([x,z],i)=>{const b=new T.Mesh(new T.BoxGeometry(1,1,1),mU);b.position.set(x*1.2,0,z*1.2);scene.add(b);bars.push(b);const l=QO.label(T,labels[i],'#eaf0ff',.45);l.position.set(x*1.2,-.35,z*1.2+.9);scene.add(l);});
  const disc=(x,col,name)=>{const g=new T.Group();g.position.set(x,1.2,-3.2);const ring=new T.Mesh(new T.TorusGeometry(1,.015,6,80),new T.MeshBasicMaterial({color:0x4a56a8}));g.add(ring);const a=QO.arrow(T,col,.05);g.add(a);const l=QO.label(T,name,'#eaf0ff',.42);l.position.set(0,1.45,0);g.add(l);scene.add(g);return a;};
- const aA=disc(-4.2,0xff9b8a,'qubit A alone'),aB=disc(4.2,0x9bf0e4,'qubit B alone');
+ const aA=disc(-3.4,0xff9b8a,'qubit A alone'),aB=disc(3.4,0x9bf0e4,'qubit B alone');
  function draw(){const c=state(P),C=conc(P),len=Math.sqrt(Math.max(0,1-C*C));c.forEach((v,i)=>{const h=Math.max(.02,Math.abs(v)*2.6);bars[i].scale.set(.9,h,.9);bars[i].position.y=h/2;bars[i].material=v>=0?mU:mD;});
   // reduced Bloch vectors (real states: x and z components)
   const [a,b,cc,d]=c,zA=a*a+b*b-cc*cc-d*d,xA=2*(a*cc+b*d),zB=a*a+cc*cc-b*b-d*d,xB=2*(a*b+cc*d);
