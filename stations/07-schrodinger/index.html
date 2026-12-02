@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'schrodinger',
+short:'The Schrödinger equation',
+lede:'Schrödinger\'s equation tells a wave function how to move. Here it is solved live, step by step, for a particle meeting different landscapes.',
+sceneLabel:'A wave packet evolving in time over a potential energy landscape',
+params:{pot:'free',k0:2,V0:1.5,sig:1.5},
+sym:{
+ psi:{tex:'\\psi',c:'#ff6e5a',name:'wave function',tip:()=>'ψ(x,t), solved live'},
+ V:{tex:'V',c:'#bba8ff',name:'potential energy',tip:P=>P.pot==='step'?`Step height V₀ = ${P.V0.toFixed(2)}`:P.pot==='well'?'Harmonic well V = ½ω²x²':'No forces: V = 0'},
+ E:{tex:'E',c:'#ffd166',name:'energy',tip:P=>`⟨E⟩ ≈ ${((P.k0*P.k0+1/(4*P.sig*P.sig))/2).toFixed(2)}`},
+ k:{tex:'k_0',c:'#38d9c6',name:'starting wavenumber',tip:P=>`k₀ = ${P.k0.toFixed(2)}, p = ħk₀`}},
+controls:[
+ {k:'k0',sym:'k',label:'starting wavenumber',min:-3,max:3,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'V0',sym:'V',label:'step height',min:0,max:5,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'sig',label:'Packet width σ',color:'#ff6e5a',min:.6,max:3,step:.05,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'reset',label:'Restart',on:S=>S.restart()}],
+modes:{k:'pot',label:'Landscape',opts:[['free','Free space'],['step','Step'],['well','Harmonic well']]},
+note:'Solved with the Crank–Nicolson method on 700 grid points, with ħ = m = 1. The white dot is a classical particle with the same starting position and momentum.',
+plotH:96,plotLabel:'Average position ⟨x⟩ over time (gold) against the classical particle (white)',
+camera:{az:.25,el:.38,r:15,target:[0,1.3,0]},
+sim(T,scene,S){
+ const P=S.P,N=700,X0=-25,X1=25,sc=.3,cn=QO.CN(N,X0,X1,.02),sx=Array.from(cn.xs,x=>x*sc),rho=new Float64Array(N),Vd=new Float64Array(N),w=.3;
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2.4,.4);scene.add(fill);const vfill=QO.fill(T,N,0xbba8ff,-2.45,.28);scene.add(vfill);
+ scene.add(QO.rod(T,new T.Vector3(X0*sc,1.6,0),new T.Vector3(X1*sc,1.6,0),.012,0x4a56a8));
+ const eline=QO.rod(T,new T.Vector3(X0*sc,0,-2.42),new T.Vector3(X1*sc,0,-2.42),.025,0xffd166);scene.add(eline);
+ const ball=new T.Mesh(new T.SphereGeometry(.16,16,12),new T.MeshBasicMaterial({color:0xffffff}));scene.add(ball);
+ const wallM=new T.MeshStandardMaterial({color:0x2a3370,transparent:true,opacity:.6});[X0,X1].forEach(x=>{const m=new T.Mesh(new T.BoxGeometry(.12,3.4,4.6),wallM);m.position.set(x*sc,1.7,-.6);scene.add(m);});
+ const lab=QO.label(T,'|ψ|² and V','#a3aed0',.42);lab.position.set(X1*sc-1.2,3.4,-2.4);scene.add(lab);
+ const vS=.55;let run=true,t=0,cx=0,cv=0,hist=[],acc=0;
+ const Vf=x=>P.pot==='step'?(x>0?P.V0:0):P.pot==='well'?.5*w*w*x*x:0;
+ const F=x=>P.pot==='well'?-w*w*x:0;
+ function restart(){for(let j=0;j<N;j++){cn.V[j]=Vf(cn.xs[j]);Vd[j]=Math.min(cn.V[j],6);}cn.prep();const x0=P.pot==='well'?-6:-10;cn.gauss(x0,P.sig,P.pot==='well'?0:P.k0);
+  t=0;cx=x0;cv=P.pot==='well'?0:P.k0;hist=[];vfill.update(sx,Vd,vS);const E=cn.energy();eline.position.y=Math.min(6,E)*vS;eline.visible=true;draw();S.dirty();}
+ function draw(){let mx=0;for(let j=0;j<N;j++){rho[j]=cn.re[j]**2+cn.im[j]**2;}fill.update(sx,rho,5);rib.update(sx,cn.re,cn.im,2.2,1.6);ball.position.set(cx*sc,1.6,0);}
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.restart=()=>{restart();if(!run)S.toggle();};
+ restart();
+ const chip=()=>S.chip(`t = ${t.toFixed(1)}, total probability ${cn.norm().toFixed(4)}, ⟨E⟩ = ${cn.energy().toFixed(3)}`);
+ return {
+  param(k){restart();},
+  hl(k){rib.material.opacity=!k||k==='psi'||k==='k'?.92:.25;vfill.material.opacity=k==='V'?.6:.28;eline.material.color.setHex(k==='E'?0xffffff:0xffd166);},
+  update(dt){if(run&&!S.reduce||run&&S.reduce&&dt>0){acc+=dt;const n=Math.min(8,Math.floor(acc/.016));if(n>0){acc-=n*.016;cn.step(n);
+     for(let i=0;i<n*2;i++){const h=.01;// classical, velocity Verlet with the same potential
+      if(P.pot==='step'){const nx=cx+cv*h;if(cx<0&&nx>=0&&cv*cv/2<P.V0){cv=-cv;}else cx=nx;}else{const a=F(cx);cx+=cv*h+.5*a*h*h;cv+=.5*(a+F(cx))*h;}
+      if(cx<X0){cx=2*X0-cx;cv=-cv;}if(cx>X1){cx=2*X1-cx;cv=-cv;}}
+     t+=n*.02;draw();hist.push([t,cn.mean(),cx]);if(hist.length>800)hist.shift();S.dirty();if(Math.random()<.2)chip();}}},
+  plot(g,W,H){const L=36,Rr=W-12,top=14,base=H-16,tmax=Math.max(10,t),X=x=>L+(x/tmax)*(Rr-L),Y=x=>top+(1-(x-X0)/(X1-X0))*(base-top);
+   QO.line(g,[[L,Y(0)],[Rr,Y(0)]],'#2a3370');QO.txt(g,'x=0',L-4,Y(0),'#a3aed0','right');QO.txt(g,'time →',Rr,base+8,'#a3aed0','right');
+   if(hist.length>1){QO.line(g,hist.map(h=>[X(h[0]),Y(h[2])]),'rgba(255,255,255,.8)',1.4,[4,3]);QO.line(g,hist.map(h=>[X(h[0]),Y(h[1])]),'#ffd166',2);}}};
+},
+live:P=>{const E=(P.k0*P.k0+1/(4*P.sig*P.sig))/2;return {E:E.toFixed(2),v:Math.abs(P.k0).toFixed(2),Tr:P.pot==='step'?(E>P.V0?'some passes, some reflects':'almost all reflects (tunnelling into the step decays)'):'n/a',sp:(P.sig*Math.sqrt(1+Math.pow(10/(2*P.sig*P.sig),2))).toFixed(2)};},
+tour:[
+ {s:'Welcome to Station 7. In 1926 Erwin Schrödinger wrote down the equation that tells a wave function how to change in time. Everything you see here is that equation being solved live.',a:S=>{S.set('pot','free');S.set('k0',2);S.set('sig',1.5);}},
+ {s:'In free space the packet glides to the right and slowly spreads out. The spreading isn\'t friction: a packet is made of many momenta, and they drift apart.'},
+ {s:'The white dot is a classical particle with the same start. The packet\'s average position follows it exactly. That is Ehrenfest\'s theorem: on average, quantum mechanics reproduces Newton.'},
+ {s:'Now a step that\'s lower than the particle\'s energy. A classical particle always passes over. The quantum packet splits: part goes on, part bounces back.',a:S=>{S.set('pot','step');S.set('V0',1.5);}},
+ {s:'Here is a harmonic well, like a mass on a spring. The packet swings back and forth, in time with the classical particle.',a:S=>S.set('pot','well')},
+ {s:'Through all of this, the total probability stays exactly one. Schrödinger\'s equation never creates or destroys probability. It only moves it around.'},
+ {s:'Open the maths tab to see where the equation comes from, and how the computer solves it.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>The equation</h3>
+$$i\hbar\frac{\partial\Kpsi}{\partial t}=-\frac{\hbar^2}{2m}\frac{\partial^2\Kpsi}{\partial x^2}+\KV(x)\,\Kpsi$$
+<p>Read it as energy bookkeeping: the left side is the rate the phase turns (energy), the first term on the right is kinetic energy (how sharply $\Kpsi$ curves), and the last is potential energy.</p>
+<div class="live">This packet has $\langle \KE\rangle\approx$ <b data-live="E"></b> and moves at speed <b data-live="v"></b> (in units where ħ = m = 1). On the step: <b data-live="Tr"></b>.</div>`,
+String.raw`
+<h3>Stationary states</h3>
+<p>If $\KV$ doesn't depend on time, try $\Kpsi(x,t)=\varphi(x)e^{-i\KE t/\hbar}$. The time dependence cancels and leaves the time-independent equation:</p>
+$$-\frac{\hbar^2}{2m}\varphi''+\KV\varphi=\KE\varphi$$
+<p>Its solutions are states of definite energy, and their $|\Kpsi|^2$ never changes. Any other state is a superposition of them, which is why packets move.</p>`,
+String.raw`
+<h3>Unitarity and the Crank–Nicolson method</h3>
+<p>Formally $\Kpsi(t)=e^{-i\hat Ht/\hbar}\Kpsi(0)$. The simulation uses the Cayley approximation of that exponential:</p>
+$$\Kpsi^{n+1}=\left(1+\frac{i\hat H\Delta t}{2\hbar}\right)^{-1}\left(1-\frac{i\hat H\Delta t}{2\hbar}\right)\Kpsi^n$$
+<p>For Hermitian $\hat H$ this matrix is exactly unitary, so the total probability is conserved to rounding error at every step (check the chip on the scene). It is accurate to order $\Delta t^2$ and needs one tridiagonal solve per step.</p>
+<h3>Why packets spread</h3>
+<p>A free Gaussian of initial width $\sigma$ grows as</p>
+$$\sigma(t)=\sigma\sqrt{1+\left(\frac{\hbar t}{2m\sigma^2}\right)^2}$$
+<p>so narrow packets spread fastest. For this packet at $t=10$, $\sigma(t)\approx$ <b data-live="sp"></b>.</p>
+<h3>Ehrenfest's theorem</h3>
+$$\frac{d\langle x\rangle}{dt}=\frac{\langle p\rangle}{m},\qquad\frac{d\langle p\rangle}{dt}=-\left\langle\frac{\partial\KV}{\partial x}\right\rangle$$
+<p>For a harmonic well $\partial\KV/\partial x$ is linear, so $\langle x\rangle$ follows the classical path exactly. For a step it does not.</p>`],
+deriveTitle:'Build the equation from a plane wave',
+derive:[
+ {t:'A free particle with definite momentum is a plane wave:',m:String.raw`\Kpsi=e^{i(\Kk x-\omega t)}`},
+ {t:String.raw`Planck and de Broglie link the wave to the particle: $\KE=\hbar\omega$ and $p=\hbar\Kk$. So time and space derivatives pull out energy and momentum:`,m:String.raw`i\hbar\frac{\partial\Kpsi}{\partial t}=\hbar\omega\,\Kpsi=\KE\Kpsi`},
+ {t:String.raw`Your turn. What does $-\hbar^2\,\partial^2\Kpsi/\partial x^2$ give for the plane wave?`,q:{o:['$p^2\\psi$','$-p^2\\psi$','$p\\psi$'],a:0,ok:'Right: each derivative brings down $ik$, so $-\\hbar^2(ik)^2\\psi=\\hbar^2k^2\\psi=p^2\\psi$.',no:'Not quite. Each $x$-derivative multiplies by $ik$; two give $-k^2$, and the minus sign in front flips it back.'}},
+ {t:String.raw`For a particle, $\KE=p^2/2m+\KV$. Replace each quantity with the derivative that produces it:`,m:String.raw`i\hbar\frac{\partial\Kpsi}{\partial t}=-\frac{\hbar^2}{2m}\frac{\partial^2\Kpsi}{\partial x^2}+\KV\Kpsi`},
+ {t:String.raw`This was an inspired guess, not a derivation. Its justification is that it works, from hydrogen's spectrum to transistors.`}],
+myths:[
+ ['"The Schrödinger equation is random"','The evolution is completely deterministic and smooth. Randomness enters only when a measurement is made (Station 11).'],
+ ['"Spreading means the particle is getting bigger"','The spread is in the probability of where you would find it. Each detection still finds a point-like particle.'],
+ ['"Reflection from a step needs the particle to hit a wall"','Even a step lower than the particle\'s energy reflects some of the wave. The sudden change in wavelength is enough.']],
+quiz:[
+ {q:'Which part of the equation is the kinetic energy?',o:['$i\\hbar\\,\\partial\\psi/\\partial t$','$-\\frac{\\hbar^2}{2m}\\partial^2\\psi/\\partial x^2$','$V\\psi$'],a:1,e:'The curvature of $\\psi$ measures kinetic energy.'},
+ {q:'A free wave packet as time goes on…',o:['stays exactly the same shape','spreads out','shrinks to a point'],a:1,e:'Its momentum components drift apart.'},
+ {q:'A packet meets a step lower than its energy. Quantum mechanically…',o:['it all passes','some reflects and some passes','it all reflects'],a:1,e:'Partial reflection happens wherever the wavelength changes suddenly.'},
+ {q:'What happens to the total probability under the Schrödinger equation?',o:['It slowly leaks away','It stays exactly 1','It grows'],a:1,e:'The evolution is unitary.'},
+ {q:'A state $\\varphi(x)e^{-iEt/\\hbar}$ has a probability density that…',o:['oscillates at frequency $E/h$','never changes','spreads out'],a:1,e:'The phase factor cancels in $|\\psi|^2$: that is a stationary state.'}]
+});
+</script>
+</body>
+</html>

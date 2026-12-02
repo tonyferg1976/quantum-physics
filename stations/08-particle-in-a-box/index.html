@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'particle-in-a-box',
+lede:'Trap a particle between two walls and its wave must fit inside, like a guitar string. Only certain wavelengths fit, so only certain energies are allowed.',
+sceneLabel:'A wave function standing between two walls, with its energy levels',
+params:{n:1,mode:'eigen',L:1},
+sym:{
+ psi:{tex:'\\psi_n',c:'#ff6e5a',name:'wave function',tip:P=>P.mode==='eigen'?`ψ${P.n}: a standing wave with ${P.n-1} node${P.n===2?'':'s'}`:`(ψ${P.n} + ψ${P.n+1})/√2`},
+ n:{tex:'n',c:'#38d9c6',name:'quantum number',tip:P=>`n = ${P.n}: ${P.n} half-wavelengths fit in the box`},
+ L:{tex:'L',c:'#bba8ff',name:'box width',tip:P=>`L = ${P.L.toFixed(2)} nm`},
+ E:{tex:'E_n',c:'#ffd166',name:'energy',tip:P=>`E${P.n} = ${(0.376*P.n*P.n/P.L/P.L).toFixed(3)} eV for an electron`}},
+controls:[
+ {k:'n',sym:'n',label:'level',min:1,max:6,step:1,fmt:v=>'n = '+v},
+ {k:'L',sym:'L',label:'box width (for an electron)',min:.2,max:2,step:.01,fmt:v=>v.toFixed(2)+' nm'}],
+buttons:[{id:'g',label:'Ground state',on:S=>{S.set('mode','eigen');S.set('n',1);}},{id:'mix',label:'Mix n = 1 and 2',on:S=>{S.set('n',1);S.set('mode','mix');}}],
+modes:{k:'mode',label:'State',opts:[['eigen','Single level'],['mix','Mix n and n+1']]},
+note:'The ribbon shows ψ (colour is phase). The gold curve behind is |ψ|². The box is drawn the same size whatever its width; the energies use the real width.',
+plotH:120,plotLabel:'Allowed energies for an electron in this box',
+camera:{az:.3,el:.3,r:12,target:[0,1.6,0]},
+sim(T,scene,S){
+ const P=S.P,N=300,W=8,xs=[],re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N);for(let i=0;i<N;i++)xs.push(-W/2+W*i/(N-1));
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2,.45);scene.add(fill);
+ const wallM=new T.MeshStandardMaterial({color:0x3a4680,metalness:.5,roughness:.4,emissive:0});
+ [-1,1].forEach(s=>{const m=new T.Mesh(new T.BoxGeometry(.3,4.4,5),wallM);m.position.set(s*(W/2+.15),2.2,-.5);scene.add(m);});
+ scene.add(QO.rod(T,new T.Vector3(-W/2,2,0),new T.Vector3(W/2,2,0),.012,0x4a56a8));
+ const nodes=new T.Group();scene.add(nodes);
+ const om1=1.1;
+ function nodesUp(){nodes.clear();if(S.hl!=='n')return;for(let j=1;j<P.n;j++){const x=-W/2+W*j/P.n;const m=new T.Mesh(new T.SphereGeometry(.14,14,10),new T.MeshBasicMaterial({color:0x38d9c6}));m.position.set(x,2,0);nodes.add(m);}}
+ function draw(t){const n1=P.n,n2=P.n+1,mix=P.mode==='mix',A=Math.sqrt(2/W);let mx=0;
+  for(let i=0;i<N;i++){const u=(xs[i]+W/2)/W;const p1=A*Math.sin(n1*Math.PI*u),w1=n1*n1*om1*t;let r=p1*Math.cos(w1),m=-p1*Math.sin(w1);
+   if(mix){const p2=A*Math.sin(n2*Math.PI*u),w2=n2*n2*om1*t;r=(r+p2*Math.cos(w2))/Math.SQRT2;m=(m-p2*Math.sin(w2))/Math.SQRT2;}
+   re[i]=r;im[i]=m;rho[i]=r*r+m*m;}
+  rib.update(xs,re,im,2.6,2);fill.update(xs,rho,6);}
+ const chip=()=>S.chip(P.mode==='eigen'?`Stationary state n = ${P.n}: |ψ|² never changes`:`Superposition: |ψ|² sloshes with period ${(4.1357/(0.376*(2*P.n+1)/P.L/P.L)).toFixed(1)} fs`);
+ draw(0);chip();
+ return {
+  param(){nodesUp();chip();S.dirty();},
+  hl(k){nodesUp();wallM.emissive.setHex(k==='L'?0x3a2a80:0);rib.material.opacity=k&&k!=='psi'&&k!=='n'?.3:.92;},
+  update(dt,t){draw(t);},
+  plot(g,W2,H){const L0=56,Rr=W2-14,top=14,base=H-14,E1=.376/P.L/P.L,Emax=E1*36,Y=E=>base-E/Emax*(base-top),xm=L0+(Rr-L0)*.45;
+   QO.txt(g,'0 eV',L0-6,base,'#a3aed0','right');
+   for(let k=1;k<=6;k++){const E=E1*k*k,on=k===P.n||(P.mode==='mix'&&k===P.n+1);QO.line(g,[[L0,Y(E)],[xm,Y(E)]],on?'#ffd166':'rgba(255,209,102,.35)',on?(S.hl==='E'?3:2.2):1.2);
+    QO.txt(g,`n=${k}  ${E<1?E.toFixed(3):E.toFixed(2)} eV`,xm+8,Y(E),on?'#ffd166':'#a3aed0');}
+   QO.txt(g,'spacing grows as n²',Rr,top,'#a3aed0','right');}};
+},
+live:P=>{const E1=.376/P.L/P.L,En=E1*P.n*P.n;return {E1:E1.toFixed(3)+' eV',En:En.toFixed(3)+' eV',T:(4.1357/(E1*3)).toFixed(2)+' fs',lam:(1239.8/(E1*3)).toFixed(0)+' nm'};},
+tour:[
+ {s:'Welcome to Station 8. Here is the simplest quantum system there is: one particle trapped between two perfectly hard walls.',a:S=>{S.set('mode','eigen');S.set('n',1);S.set('L',1);}},
+ {s:'The wave must vanish at both walls, just like a guitar string pinned at both ends. The lowest state fits half a wavelength. The ribbon spins, but the gold probability curve stays perfectly still.'},
+ {s:'Step up to n equals 3: three half-wavelengths, with two nodes where the particle is never found.',a:S=>S.set('n',3)},
+ {s:'Look at the energy ladder. Energy grows as n squared, so the rungs spread apart as you climb. And notice the lowest energy isn\'t zero. A trapped particle can never sit completely still.'},
+ {s:'Squeeze the box and every level shoots up, as one over L squared. That is why tiny quantum dots glow bluer than larger ones.',a:S=>S.set('L',.6)},
+ {s:'Now mix the two lowest states. Each part spins at its own rate, so they drift in and out of step, and the probability sloshes from side to side. Motion in quantum mechanics is a beat between energy levels.',a:S=>{S.set('L',1);S.set('n',1);S.set('mode','mix');}},
+ {s:'Open the maths tab and solve the box yourself.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Standing waves</h3>
+<p>The wave must be zero at both walls, so a whole number of half-wavelengths must fit across the box:</p>
+$$\KL=\Kn\,\frac{\lambda}{2},\qquad \Kn=1,2,3,\dots$$
+<p>With $p=h/\lambda$ and $E=p^2/2m$, that fixes the allowed energies:</p>
+$$\KE=\frac{\Kn^2h^2}{8m\KL^2}$$
+<div class="live">For an electron in your box: $E_1$ = <b data-live="E1"></b>, and level $\Kn$ has <b data-live="En"></b>.</div>`,
+String.raw`
+<h3>The wave functions</h3>
+$$\Kpsi(x)=\sqrt{\frac{2}{\KL}}\sin\!\left(\frac{\Kn\pi x}{\KL}\right),\qquad 0\le x\le\KL$$
+<p>Level $\Kn$ has $\Kn-1$ nodes inside the box. Different levels are orthogonal:</p>
+$$\int_0^{\KL}\psi_m\psi_{\Kn}\,dx=\delta_{m\Kn}$$
+<h3>Light from a box</h3>
+<p>A jump from $\Kn=2$ to $\Kn=1$ emits $\Delta E=3E_1$. For your box that light has wavelength <b data-live="lam"></b>. Dyes made of long conjugated molecules and semiconductor quantum dots are colourful for this reason.</p>`,
+String.raw`
+<h3>Motion as a beat</h3>
+<p>Mix two levels with equal weight:</p>
+$$\Psi=\tfrac{1}{\sqrt2}\left(\psi_1e^{-iE_1t/\hbar}+\psi_2e^{-iE_2t/\hbar}\right)$$
+<p>The density picks up a cross term oscillating at $\omega=(E_2-E_1)/\hbar$:</p>
+$$|\Psi|^2=\tfrac12\psi_1^2+\tfrac12\psi_2^2+\psi_1\psi_2\cos\!\left(\frac{(E_2-E_1)t}{\hbar}\right)$$
+<p>and $\langle x\rangle$ swings side to side with period $T=h/(E_2-E_1)$, here <b data-live="T"></b>.</p>
+<h3>Zero-point energy from uncertainty</h3>
+<p>Confinement gives $\Delta x\lesssim\KL$, so $\Delta p\gtrsim\hbar/2\KL$ and $\langle p^2\rangle\ne0$. Exactly: for the ground state $\langle p^2\rangle=(\pi\hbar/\KL)^2$, which is all kinetic energy, $E_1=\pi^2\hbar^2/2m\KL^2$.</p>`],
+deriveTitle:'Solve the box',
+derive:[
+ {t:'Inside the box $V=0$, so the time-independent Schrödinger equation is:',m:String.raw`-\frac{\hbar^2}{2m}\Kpsi''=E\Kpsi\quad\Rightarrow\quad\Kpsi''=-k^2\Kpsi,\quad k=\frac{\sqrt{2mE}}{\hbar}`},
+ {t:'The general solution is a mix of sine and cosine:',m:String.raw`\Kpsi(x)=A\sin kx+B\cos kx`},
+ {t:String.raw`The wave must vanish at the left wall, $\Kpsi(0)=0$. That kills the cosine, so $B=0$.`,m:String.raw`\Kpsi(x)=A\sin kx`},
+ {t:String.raw`It must vanish at the right wall too: $\sin k\KL=0$, so $k\KL=\Kn\pi$.`,m:String.raw`k_{\Kn}=\frac{\Kn\pi}{\KL}`},
+ {t:String.raw`Your turn. Use $E=\hbar^2k^2/2m$. What are the allowed energies?`,q:{o:['$E_n=\\dfrac{n^2\\pi^2\\hbar^2}{2mL^2}$','$E_n=\\dfrac{n\\pi\\hbar}{2mL}$','$E_n=\\dfrac{n^2\\hbar^2}{2mL^2}$'],a:0,ok:'Right. Since $\\hbar=h/2\\pi$, this is the same as $n^2h^2/8mL^2$.',no:'Not quite. Square $k_n=n\\pi/L$ and multiply by $\\hbar^2/2m$.'}},
+ {t:String.raw`Normalising $\int_0^{\KL}A^2\sin^2(k_{\Kn}x)\,dx=1$ gives $A=\sqrt{2/\KL}$. Note $\Kn=0$ is not allowed: it would make $\Kpsi$ zero everywhere.`,m:String.raw`\KE=\frac{\Kn^2\pi^2\hbar^2}{2m\KL^2}`}],
+myths:[
+ ['"At a node the particle moves too fast to be seen"','A node is simply a point where the probability of finding the particle is zero. The particle does not cross it in the classical sense; it has no trajectory.'],
+ ['"The ground state has zero energy because nothing moves"','A trapped particle always has some kinetic energy. Zero energy would require a flat, zero wave function, which is not a particle at all.'],
+ ['"In a stationary state the particle is spinning around"','The ribbon spins in phase, but every observable property of a stationary state, including $|\\psi|^2$, is constant in time.']],
+quiz:[
+ {q:'How do the box energies depend on $n$?',o:['As $n$','As $n^2$','As $1/n^2$'],a:1,e:'$E_n\\propto n^2$, so the levels spread apart as you climb.'},
+ {q:'You halve the width of the box. The ground-state energy…',o:['halves','doubles','quadruples'],a:2,e:'$E\\propto1/L^2$.'},
+ {q:'How many nodes inside the box does $\\psi_4$ have?',o:['3','4','5'],a:0,e:'Level $n$ has $n-1$ interior nodes.'},
+ {q:'In a single energy level, $|\\psi|^2$…',o:['sloshes from side to side','is constant in time','spreads out'],a:1,e:'Stationary states have time-independent densities.'},
+ {q:'Why can\'t a trapped particle have zero energy?',o:['$n=0$ makes $\\psi$ zero everywhere','The walls heat it up','Energy is always at least $k_BT$'],a:0,e:'There is no $n=0$ state, so $E_1>0$: zero-point energy.'}]
+});
+</script>
+</body>
+</html>
