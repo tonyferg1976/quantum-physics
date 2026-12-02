@@ -142,53 +142,51 @@ QO.station=function(cfg){
   if(c.type==='select')return `<div class="sl"><label for="c-${c.k}"><span>${lab}</span></label><select id="c-${c.k}">${c.opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
   return `<div class="sl"><label for="c-${c.k}"><span>${lab}</span><b id="v-${c.k}"></b></label><input type="range" id="c-${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" style="--c:${col}"></div>`;};
  const ph=cfg.plotH||0;
+ const secs=[['watch','Watch'],['maths','The maths']].concat(cfg.derive?[['derive','Derive it']]:[]).concat([['myths',tk?'Common slips':'Myths'],['quiz','Checkpoint']]),sn=id=>secs.findIndex(x=>x[0]===id)+1;
  $('#app').innerHTML=`
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">${PHI}</svg>
-<div class="wrap top"><a class="brand" href="${QO.home()}">${LOGO}Quantum Observatory</a>
+<header class="top"><div class="wrap topin"><a class="brand" href="${QO.home()}">${LOGO}Quantum Observatory</a>
+ <span class="jl">${tk?`Maths Toolkit · topic ${me.idx+1} of ${list.length}`:`Act ${me.act} · Station ${me.n} of 20`}</span>
  <nav class="journey" aria-label="${tk?'Toolkit topics':'All stations'}">${list.map(s=>{const pk=(tk?'tk-':'')+s.slug;return `<a href="${L(s)}" class="${s===me?'now':prog[pk]&&prog[pk].done?'done':''}" title="${s.n}. ${esc(s.title)}" aria-label="${tk?'Toolkit':'Station'} ${s.n}: ${esc(s.title)}"></a>`;}).join('')}</nav>
- <span class="jl">${tk?`Maths Toolkit: topic ${me.idx+1} of ${list.length}`:`Act ${me.act}: ${QO.acts[me.act-1]}. Station ${me.n} of 20`}</span></div>
-<div class="wrap head"><div><h1>${esc(me.title)}</h1><p>${cfg.lede}</p></div>
- <nav class="nav" aria-label="Station navigation">${prev?`<a href="${L(prev)}">← ${prev.n}. ${esc(prev.title)}</a>`:''}<a href="${QO.home()}">Observatory map</a>${next?`<a href="${L(next)}">${next.n}. ${esc(next.title)} →</a>`:tk?`<a href="${QO.url(QO.stations[0])}">Start the journey →</a>`:''}</nav></div>
+ <nav class="nav" aria-label="Station navigation">${prev?`<a href="${L(prev)}" title="${prev.n}. ${esc(prev.title)}">← ${esc(prev.title)}</a>`:''}<a href="${QO.home()}">Map</a>${next?`<a href="${L(next)}" title="${next.n}. ${esc(next.title)}">${esc(next.title)} →</a>`:tk?`<a href="${QO.url(QO.stations[0])}">Start the journey →</a>`:''}</nav></div></header>
 <main class="wrap app">
- <div class="left">
-  <div class="scene" id="scene" style="--ph:${ph}px">
+ <div class="left"><div class="lab">
+  <div class="ttl"><h1>${esc(me.title)}</h1><p>${cfg.lede}</p></div>
+  <div class="scene" id="scene">
    <canvas id="gl" aria-label="${esc(cfg.sceneLabel||'3D simulation')}. Drag to rotate, double-click to reset the view."></canvas>
-   <canvas id="plot" aria-hidden="true" style="height:${ph}px"${ph?'':' hidden'}></canvas>
-   <div class="cap"><svg class="phi" viewBox="0 0 120 150" aria-hidden="true"><use href="#phiArt"/></svg><span id="capText" aria-live="polite">Press Start the tour in the guide to begin.</span></div>
    <div class="chips"><span class="chip" id="chip"></span><span class="chip" id="hlChip" hidden></span></div>
-   ${cfg.plotLabel?`<span class="plotlab" style="bottom:${ph+8}px">${esc(cfg.plotLabel)}</span>`:''}
-   <span class="hint" style="bottom:${ph+8}px">Drag to orbit, double-click to reset</span>
+   <span class="hint">Drag to orbit, double-click to reset</span>
    <div id="glfail" hidden>The 3D view needs WebGL and couldn't start in this browser. The guide, maths and quiz still work.</div>
   </div>
+  ${ph?`<section class="readout" aria-label="${esc(cfg.plotLabel||'Readout')}">${cfg.plotLabel?`<div class="rlab">${esc(cfg.plotLabel)}</div>`:''}<canvas id="plot" aria-hidden="true" style="height:${ph}px"></canvas></section>`:''}
   <section class="ctrl" aria-label="Experiment controls">
    <div class="row">${(cfg.buttons||[]).map(b=>`<button class="btn${b.hot?' hot':''}" id="b-${b.id}"${b.toggle?' aria-pressed="false"':''}>${esc(b.label)}</button>`).join('')}
     ${cfg.modes?`<div class="seg" role="group" aria-label="${esc(cfg.modes.label||'View')}">${cfg.modes.opts.map(o=>`<button data-mode="${o[0]}" aria-pressed="false">${esc(o[1])}</button>`).join('')}</div>`:''}</div>
-   <div class="sliders">${(cfg.controls||[]).map(ctl).join('')}</div>
-   ${cfg.note?`<p class="note">${cfg.note}</p>`:''}
+   ${(cfg.controls||[]).length?`<div class="sliders">${cfg.controls.map(ctl).join('')}</div>`:''}
+   ${cfg.note?`<p class="note">${md(cfg.note)}</p>`:''}
   </section>
- </div>
- <section class="panel" aria-label="Station content">
-  <div class="tabs" role="tablist">
-   <button class="tab" role="tab" id="t-guide" aria-controls="p-guide">Guide</button><button class="tab" role="tab" id="t-maths" aria-controls="p-maths">The maths</button><button class="tab" role="tab" id="t-myths" aria-controls="p-myths">${tk?'Common slips':'Misconceptions'}</button><button class="tab" role="tab" id="t-quiz" aria-controls="p-quiz">Checkpoint</button></div>
-  <div class="pane" id="p-guide" role="tabpanel" aria-labelledby="t-guide">
-   <div class="prof"><svg class="phi" viewBox="0 0 120 150" role="img" aria-label="Professor Phi, your holographic guide"><use href="#phiArt"/></svg><div class="bubble"><div class="who">Professor Phi <small>your guide</small></div><div id="say"></div></div></div>
-   <div class="dots" id="dots"></div>
+ </div></div>
+ <article class="book" aria-label="${tk?'Topic':'Station'} notebook">
+  <nav class="secnav" aria-label="Sections">${secs.map(([id,lab],k)=>`<a href="#s-${id}" data-sec="${id}">${k+1} ${lab}</a>`).join('')}</nav>
+  <section class="sec" id="s-watch"><h2>${sn('watch')}. Watch it happen</h2>
+   <div class="prof"><svg class="phi" viewBox="0 0 120 150" role="img" aria-label="Professor Phi, your holographic guide"><use href="#phiArt"/></svg><div class="bubble"><div class="who">Professor Phi <small id="stepof">your guide</small></div><div id="say" aria-live="polite"></div></div></div>
    <div class="row"><button class="btn" id="prev">Back</button><button class="btn hot" id="next">Start the tour</button><button class="btn" id="replay">Replay</button><button class="btn" id="voice" aria-pressed="true">Voice on</button></div>
+   <ol class="tourlist" id="tourList"></ol>
    <p class="note">Narration uses your device's built-in voice, and every line is also shown as text. <span id="vstat"></span></p>
-  </div>
-  <div class="pane" id="p-maths" role="tabpanel" aria-labelledby="t-maths" hidden>
-   <h2>The maths</h2>
+  </section>
+  <section class="sec" id="s-maths"><h2>${sn('maths')}. The maths</h2>
    <div class="depth" role="group" aria-label="Maths depth">${(cfg.depthLabels||['Intuitive','Undergraduate','Advanced']).map((d,j)=>`<button data-depth="${j}">${d}</button>`).join('')}</div>
    ${needs.length?`<p class="note">Need a refresher? Maths Toolkit: ${needs.map(t=>`<a href="${QO.tkUrl(t)}">${esc(t.title)}</a>`).join(', ')}.</p>`:''}
    <p class="note">Hover or tap any coloured symbol to light it up in the experiment.</p>
    <div class="legend">${Object.entries(sym).map(([k,s])=>`<button data-h="${k}"><span class="k-${k}">${tex(s.tex)}</span>${esc(s.name)}</button>`).join('')}</div>
    <div data-level="0">${md(cfg.maths[0])}</div>
-   <div data-level="1" hidden>${md(cfg.maths[1])}${cfg.derive?`<h3>${esc(cfg.deriveTitle||'Derive it yourself')}</h3><ol class="steps" id="steps"></ol><div class="row"><button class="btn hot" id="stepNext">Next step</button><button class="btn" id="stepReset">Start over</button></div>`:''}</div>
+   <div data-level="1" hidden>${md(cfg.maths[1])}</div>
    <div data-level="2" hidden>${md(cfg.maths[2])}</div>
-  </div>
-  <div class="pane" id="p-myths" role="tabpanel" aria-labelledby="t-myths" hidden><h2>${tk?'Common slips':'Common misconceptions'}</h2>${cfg.myths.map(m=>`<div class="myth"><h3>${md(m[0])}</h3><p>${md(m[1])}</p></div>`).join('')}</div>
-  <div class="pane" id="p-quiz" role="tabpanel" aria-labelledby="t-quiz" hidden><h2>Checkpoint</h2><p class="note">Score ${Math.ceil(cfg.quiz.length*.8)} out of ${cfg.quiz.length} to complete the ${tk?'topic':'station'}. Answers are saved on this device.</p><div id="quiz"></div><div class="score" id="score"></div><button class="btn" id="quizReset">Try again</button></div>
- </section>
+  </section>
+  ${cfg.derive?`<section class="sec" id="s-derive"><h2>${sn('derive')}. ${esc(cfg.deriveTitle||'Derive it yourself')}</h2><ol class="steps" id="steps"></ol><div class="row"><button class="btn hot" id="stepNext">Next step</button><button class="btn" id="stepReset">Start over</button></div></section>`:''}
+  <section class="sec" id="s-myths"><h2>${sn('myths')}. ${tk?'Common slips':'Common misconceptions'}</h2>${cfg.myths.map(m=>`<div class="myth"><h3>${md(m[0])}</h3><p>${md(m[1])}</p></div>`).join('')}</section>
+  <section class="sec" id="s-quiz"><h2>${sn('quiz')}. Checkpoint</h2><p class="note">Score ${Math.ceil(cfg.quiz.length*.8)} out of ${cfg.quiz.length} to complete the ${tk?'topic':'station'}. Answers are saved on this device.</p><div id="quiz"></div><div class="score" id="score"></div><button class="btn" id="quizReset">Try again</button></section>
+ </article>
 </main>
 <p class="wrap foot">Quantum Observatory, ${tk?'Maths Toolkit topic '+(me.idx+1)+' of 7':'Station '+me.n+' of 20'}.${cfg.foot?' '+cfg.foot:''}</p>`;
  tagMath(document);
@@ -200,7 +198,7 @@ QO.station=function(cfg){
   chip(t){$('#chip').textContent=t||'';},
   dirty(){plotDirty=true;},
   btn(id,label,pressed){const b=$('#b-'+id);if(!b)return;if(label!=null)b.textContent=label;if(pressed!=null)b.setAttribute('aria-pressed',pressed);},
-  tab:id=>setTab(id),ping:id=>$('#t-'+id).classList.add('ping'),
+  tab:id=>setTab(id),ping:id=>{const a=$(`.secnav [data-sec="${id==='guide'?'watch':id}"]`);if(a)a.classList.add('ping');},
   get hl(){return hl;},get three(){return three;}};
  QO.S=S;
  function syncCtl(k){const c=(cfg.controls||[]).find(c=>c.k===k);if(c){const el=$('#c-'+k);if(el&&String(el.value)!==String(P[k]))el.value=P[k];const v=$('#v-'+k);if(v)v.textContent=c.fmt?c.fmt(P[k],P):P[k];}
@@ -218,12 +216,13 @@ QO.station=function(cfg){
  document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-h]');if(h&&e.pointerType&&e.pointerType!=='mouse')setHL(hl===h.dataset.h?null:h.dataset.h);});
  document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.h)setHL(e.target.dataset.h);});
 
- /* tabs and depth */
- function setTab(id){$$('.tab').forEach(b=>{const on=b.id==='t-'+id;b.setAttribute('aria-selected',on);if(on)b.classList.remove('ping');});$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+id);st.set('tab',id);}
- $$('.tab').forEach(b=>b.onclick=()=>setTab(b.id.slice(2)));
+ /* notebook sections and depth */
+ function setTab(id){const el=$('#s-'+(id==='guide'?'watch':id));if(el)el.scrollIntoView({behavior:QO.reduce?'auto':'smooth',block:'start'});}
+ const navA=$$('.secnav a');navA.forEach(a=>a.addEventListener('click',()=>a.classList.remove('ping')));
+ try{const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const id=e.target.id.slice(2);navA.forEach(a=>{const on=a.dataset.sec===id;a.classList.toggle('on',on);if(on){a.setAttribute('aria-current','true');a.classList.remove('ping');}else a.removeAttribute('aria-current');});}});},{rootMargin:'-20% 0px -70% 0px'});$$('.sec').forEach(x=>io.observe(x));}catch(e){}
  function setDepth(d){$$('[data-depth]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.depth===d));$$('[data-level]').forEach(p=>p.hidden=+p.dataset.level!==d);gstore.set('depth',d);}
  $$('[data-depth]').forEach(b=>b.onclick=()=>setDepth(+b.dataset.depth));
- setDepth(gstore.get('depth',0));setTab(st.get('tab','guide'));
+ setDepth(gstore.get('depth',0));
 
  /* derivation */
  if(cfg.derive){const steps=cfg.derive;let step=st.get('step',0),solved=st.get('solved',false);if(step>=steps.length)step=0;
@@ -245,14 +244,16 @@ QO.station=function(cfg){
 
  /* narrator */
  const tour=cfg.tour;let ti=-1;
- function show(i){ti=i;const x=tour[i];$('#say').textContent=x.s;$('#capText').textContent=x.s;$('#dots').innerHTML=tour.map((_,j)=>`<span class="${j<=i?'on':''}"></span>`).join('');
+ const first=t=>{const m=t.match(/^[^.!?]+[.!?]/);const f=(m?m[0]:t);return f.length>90?f.slice(0,88)+'…':f;};
+ function tlist(){$('#tourList').innerHTML=tour.map((x,j)=>`<li><button data-step="${j}" class="${j===ti?'now':j<ti?'seen':''}"${j===ti?' aria-current="step"':''}>${esc(first(x.s))}</button></li>`).join('');$$('#tourList [data-step]').forEach(b=>b.onclick=()=>show(+b.dataset.step));}
+ function show(i){ti=i;const x=tour[i];$('#say').textContent=x.s;$('#stepof').textContent=`step ${i+1} of ${tour.length}`;tlist();
   $('#next').textContent=i>=tour.length-1?'Finish':'Next';$('#prev').disabled=i<=0;speak(x.s);if(x.a)try{x.a(S);}catch(e){console.error(e);}}
  $('#next').onclick=()=>{if(ti<tour.length-1)show(ti+1);else{stopSpeech();setTab('maths');}};
  $('#prev').onclick=()=>{if(ti>0)show(ti-1);};
  $('#replay').onclick=()=>speak(tour[Math.max(0,ti)].s);
  const voiceBtn=()=>{$('#voice').textContent=voiceOn?'Voice on':'Voice off';$('#voice').setAttribute('aria-pressed',voiceOn);vstat();};
  $('#voice').onclick=()=>{voiceOn=!voiceOn;gstore.set('voice',voiceOn);voiceBtn();if(!voiceOn)stopSpeech();};
- voiceBtn();loadVoices();$('#say').textContent=tour[0].s;$('#dots').innerHTML=tour.map(()=>'<span></span>').join('');$('#prev').disabled=true;
+ voiceBtn();loadVoices();$('#say').textContent=tour[0].s;tlist();$('#prev').disabled=true;
 
  /* 3D */
  function initThree(){if(!window.THREE)throw new Error('Three.js did not load');const T=THREE,cv=$('#gl'),box=$('#scene'),c=cfg.camera||{};
