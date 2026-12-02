@@ -215,7 +215,7 @@ math .k-l,math .k-d,math .k-a,math .k-th,math .k-L{font-weight:700}
         <button class="btn" id="replay">Replay</button>
         <button class="btn" id="voice" aria-pressed="true">Voice on</button>
       </div>
-      <p class="note">Narration uses your device's built-in voice. Every line is also shown as text.</p>
+      <p class="note">Narration uses your device's built-in voice, and every line is also shown as text. <span id="vstat"></span></p>
     </div>
 
     <div class="pane" id="p-maths" role="tabpanel" aria-labelledby="t-maths" hidden>
@@ -494,17 +494,29 @@ const tour=[
 ];
 let ti=-1,voiceOn=store.get('voice',true),talkTimer=0;
 const talk=on=>{$$('#phiBig,#cap svg').forEach(s=>s.classList.toggle('speaking',on));};
-function pickVoice(){try{const v=speechSynthesis.getVoices();return v.find(x=>/en-AU/i.test(x.lang))||v.find(x=>/en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang));}catch(e){return null;}}
-function speak(text){clearTimeout(talkTimer);try{speechSynthesis.cancel();}catch(e){}
- if(voiceOn&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(text);const v=pickVoice();if(v)u.voice=v;u.rate=1.02;u.pitch=1.08;u.onstart=()=>talk(true);u.onend=u.onerror=()=>talk(false);speechSynthesis.speak(u);return;}catch(e){}}
- talk(true);talkTimer=setTimeout(()=>talk(false),Math.min(7000,text.length*40));}
+const SS='speechSynthesis' in window?window.speechSynthesis:null;
+let voices=[],keep=[],speakGen=0;
+function loadVoices(){try{voices=SS?SS.getVoices():[];}catch(e){voices=[];}vstat();}
+function pickVoice(){const en=voices.filter(x=>/^en/i.test(x.lang)),pref=l=>en.filter(x=>x.lang.replace('_','-').toLowerCase().startsWith(l)),by=a=>a.find(x=>x.localService)||a[0];return by(pref('en-au'))||by(pref('en-gb'))||by(en)||null;}
+function vstat(){const el=$('#vstat');if(!el)return;if(!SS){el.textContent='This browser has no speech support, so narration is shown as text only.';return;}const v=pickVoice();
+ el.textContent=!voiceOn?'Voice is off. Narration is shown as text.':v?`Voice: ${v.name}. If you hear nothing, check your volume and that this tab isn't muted.`:voices.length?'Using your browser\'s default voice.':'No speech voices found on this device, so narration is shown as text. On Windows you can add one in Settings, Time & language, Speech.';}
+function fake(text){talk(true);talkTimer=setTimeout(()=>talk(false),Math.min(7000,text.length*40));}
+function speak(text){clearTimeout(talkTimer);const gen=++speakGen;
+ if(!(voiceOn&&SS)){fake(text);return;}
+ try{if(SS.speaking||SS.pending)SS.cancel();}catch(e){}
+ const parts=(text.match(/[^.!?]+[.!?]*/g)||[text]).map(x=>x.trim()).filter(Boolean);
+ setTimeout(()=>{if(gen!==speakGen)return;if(!voices.length)loadVoices();const v=pickVoice();keep=[];
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);if(v){u.voice=v;u.lang=v.lang;}else u.lang='en-AU';u.rate=1;u.pitch=1.05;u.volume=1;
+   if(i===0)u.onstart=()=>talk(true);u.onend=u.onerror=()=>{if(i===parts.length-1||gen!==speakGen)talk(false);};keep.push(u);try{SS.resume();SS.speak(u);}catch(e){}});
+  setTimeout(()=>{if(gen===speakGen&&!SS.speaking&&!SS.pending)fake(text);},1200);},80);}
+if(SS){loadVoices();try{SS.addEventListener('voiceschanged',loadVoices);}catch(e){SS.onvoiceschanged=loadVoices;}}
 function show(i,voice){ti=i;const x=tour[i];$('#say').textContent=x.s;$('#capText').textContent=x.s;$('#dots').innerHTML=tour.map((_,j)=>`<span class="${j<=i?'on':''}"></span>`).join('');
  $('#next').textContent=i>=tour.length-1?'Finish':'Next';$('#prev').disabled=i<=0;if(voice)speak(x.s);if(voice&&x.a)x.a();}
 $('#next').onclick=()=>{if(ti<tour.length-1)show(ti+1,true);else setTab('maths');};
 $('#prev').onclick=()=>{if(ti>0)show(ti-1,true);};
 $('#replay').onclick=()=>speak(tour[Math.max(0,ti)].s);
 function voiceBtn(){$('#voice').textContent=voiceOn?'Voice on':'Voice off';$('#voice').setAttribute('aria-pressed',voiceOn);}
-$('#voice').onclick=()=>{voiceOn=!voiceOn;store.set('voice',voiceOn);voiceBtn();if(!voiceOn)try{speechSynthesis.cancel();talk(false);}catch(e){}};
+$('#voice').onclick=()=>{voiceOn=!voiceOn;store.set('voice',voiceOn);voiceBtn();vstat();if(!voiceOn){speakGen++;try{SS&&SS.cancel();}catch(e){}talk(false);}};
 voiceBtn();
 $('#say').textContent=tour[0].s;$('#dots').innerHTML=tour.map(()=>'<span></span>').join('');$('#prev').disabled=true;
 $('#next').onclick=(()=>{const first=()=>{show(0,true);$('#next').onclick=()=>{if(ti<tour.length-1)show(ti+1,true);else setTab('maths');};};return first;})();
