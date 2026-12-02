@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'tensor',short:'Tensor products',
+lede:'Two qubits don\'t need two descriptions, they need one with four amplitudes. Most of those four-amplitude states can\'t be split back into two separate qubits. That is entanglement.',
+sceneLabel:'Four bars showing the amplitudes of a two-qubit state, and each qubit\'s own arrow',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{ta:0,tb:0,e:0},
+sym:{
+ c:{tex:'c_{ij}',c:'#ffd166',name:'two-qubit amplitudes',tip:P=>{const c=state(P);return `c₀₀ = ${c[0].toFixed(2)}, c₀₁ = ${c[1].toFixed(2)}, c₁₀ = ${c[2].toFixed(2)}, c₁₁ = ${c[3].toFixed(2)}`;}},
+ ot:{tex:'\\otimes',c:'#bba8ff',name:'tensor product',tip:()=>'Combines two separate systems into one'},
+ C:{tex:'\\mathcal C',c:'#ff6e5a',name:'concurrence (entanglement)',tip:P=>`C = 2|c₀₀c₁₁ − c₀₁c₁₀| = ${conc(P).toFixed(3)}`},
+ r:{tex:'|\\vec r|',c:'#38d9c6',name:'each qubit\'s own arrow length',tip:P=>`√(1 − C²) = ${Math.sqrt(Math.max(0,1-conc(P)**2)).toFixed(3)}`}},
+controls:[
+ {k:'ta',label:'Qubit A angle',color:'#ff9b8a',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'tb',label:'Qubit B angle',color:'#9bf0e4',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'e',sym:'C',label:'blend towards the Bell state',min:0,max:1,step:.01,fmt:v=>Math.round(v*100)+'%'}],
+buttons:[{id:'prod',label:'Product state',on:S=>{S.set('e',0);S.set('ta',90);S.set('tb',0);}},{id:'bell',label:'Bell state',on:S=>S.set('e',1)},{id:'half',label:'Partly entangled',on:S=>{S.set('ta',0);S.set('tb',0);S.set('e',.5);}}],
+note:'Real amplitudes, so a qubit at angle θ is cos(θ/2)|0⟩ + sin(θ/2)|1⟩. Bar height is the size of each amplitude; coral bars are positive, teal negative. The small arrows show each qubit on its own: full length for a product state, shrinking to nothing when fully entangled.',
+plotH:90,plotLabel:'Entanglement meter: concurrence C from 0 (separable) to 1 (maximal)',
+camera:{az:.6,el:.5,r:11,target:[0,.8,0]},
+sim(T,scene,S){
+ const P=S.P,labels=['|00⟩','|01⟩','|10⟩','|11⟩'],pos=[[-1,-1],[1,-1],[-1,1],[1,1]],bars=[];
+ const mU=new T.MeshStandardMaterial({color:0xff6e5a,metalness:.2,roughness:.4}),mD=new T.MeshStandardMaterial({color:0x38d9c6,metalness:.2,roughness:.4});
+ pos.forEach(([x,z],i)=>{const b=new T.Mesh(new T.BoxGeometry(1,1,1),mU);b.position.set(x*1.2,0,z*1.2);scene.add(b);bars.push(b);const l=QO.label(T,labels[i],'#eaf0ff',.45);l.position.set(x*1.2,-.35,z*1.2+.9);scene.add(l);});
+ const disc=(x,col,name)=>{const g=new T.Group();g.position.set(x,1.2,-3.2);const ring=new T.Mesh(new T.TorusGeometry(1,.015,6,80),new T.MeshBasicMaterial({color:0x4a56a8}));g.add(ring);const a=QO.arrow(T,col,.05);g.add(a);const l=QO.label(T,name,'#eaf0ff',.42);l.position.set(0,1.45,0);g.add(l);scene.add(g);return a;};
+ const aA=disc(-4.2,0xff9b8a,'qubit A alone'),aB=disc(4.2,0x9bf0e4,'qubit B alone');
+ function draw(){const c=state(P),C=conc(P),len=Math.sqrt(Math.max(0,1-C*C));c.forEach((v,i)=>{const h=Math.max(.02,Math.abs(v)*2.6);bars[i].scale.set(.9,h,.9);bars[i].position.y=h/2;bars[i].material=v>=0?mU:mD;});
+  // reduced Bloch vectors (real states: x and z components)
+  const [a,b,cc,d]=c,zA=a*a+b*b-cc*cc-d*d,xA=2*(a*cc+b*d),zB=a*a+cc*cc-b*b-d*d,xB=2*(a*b+cc*d);
+  aA.set(new T.Vector3(xA,zA,0));aB.set(new T.Vector3(xB,zB,0));aA.visible=Math.hypot(xA,zA)>.03;aB.visible=Math.hypot(xB,zB)>.03;}
+ const chip=()=>{const C=conc(P);S.chip(C<.01?'Separable: this is qubit A ⊗ qubit B':C>.99?'Maximally entangled: neither qubit has a state of its own':`Partly entangled: C = ${C.toFixed(2)}`);};
+ draw();chip();
+ return {
+  param(){draw();chip();S.dirty();},
+  hl(k){bars.forEach(b=>b.material.emissive&&b.material.emissive.setHex(0));if(k==='c'){mU.emissive.setHex(0x402010);mD.emissive.setHex(0x104040);}else{mU.emissive.setHex(0);mD.emissive.setHex(0);}},
+  plot(g,W,H){const L=24,Rr=W-24,y=H/2-4,C=conc(P);g.fillStyle='#1a2150';g.fillRect(L,y-10,Rr-L,20);const gr=g.createLinearGradient(L,0,Rr,0);gr.addColorStop(0,'#38d9c6');gr.addColorStop(1,'#ff6e5a');g.fillStyle=gr;g.fillRect(L,y-10,(Rr-L)*C,20);
+   QO.txt(g,'0 separable',L,y+22,'#a3aed0');QO.txt(g,'1 maximally entangled',Rr,y+22,'#a3aed0','right');QO.txt(g,`C = ${C.toFixed(3)}`,L+(Rr-L)*C,y-20,'#eaf0ff','center',13);}};
+},
+live:P=>{const c=state(P),C=conc(P);return {c:c.map(v=>v.toFixed(2)).join(', '),det:(c[0]*c[3]-c[1]*c[2]).toFixed(3),C:C.toFixed(3),r:Math.sqrt(Math.max(0,1-C*C)).toFixed(3)};},
+tour:[
+ {s:'Last in the toolkit: tensor products, the maths of putting systems together. One qubit needs two amplitudes. Two qubits need four, one for each combination: zero zero, zero one, one zero and one one.',a:S=>{S.set('e',0);S.set('ta',0);S.set('tb',0);}},
+ {s:'Here both qubits are zero, so all the amplitude sits in zero zero. On the sides, each qubit on its own has a full-length arrow pointing up.'},
+ {s:'Tip qubit A to an equal superposition. The amplitude spreads over two bars. This state is still separable: it\'s just qubit A times qubit B, and each keeps its own arrow.',a:S=>S.set('ta',90)},
+ {s:'Now blend towards the Bell state, zero zero plus one one. As you do, the little arrows shrink. Neither qubit has a definite state of its own any more.',a:S=>{S.set('ta',0);S.set('e',1);}},
+ {s:'At the Bell state the arrows vanish completely and the meter reads one. All the information is in how the two qubits relate, none in either alone. That is entanglement, as in Stations 17 and 18.'},
+ {s:'There is a neat test: a state is separable exactly when c zero zero times c one one equals c zero one times c one zero. Open the maths tab to see why.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Four amplitudes for two qubits</h3>
+$$|\Psi\rangle=c_{00}|00\rangle+c_{01}|01\rangle+c_{10}|10\rangle+c_{11}|11\rangle$$
+<p>If each qubit has its own state, the combined state is their tensor product $\Kot$:</p>
+$$(\alpha|0\rangle+\beta|1\rangle)\Kot(\gamma|0\rangle+\delta|1\rangle)=\alpha\gamma|00\rangle+\alpha\delta|01\rangle+\beta\gamma|10\rangle+\beta\delta|11\rangle$$
+<div class="live">Your amplitudes $\Kc$: <b data-live="c"></b>.</div>`,
+String.raw`
+<h3>The separability test</h3>
+<p>For a product state, $c_{00}c_{11}=\alpha\gamma\beta\delta=c_{01}c_{10}$. So arrange the amplitudes in a $2\times2$ grid: the state is separable exactly when its determinant vanishes.</p>
+$$\det\begin{pmatrix}c_{00}&c_{01}\\c_{10}&c_{11}\end{pmatrix}=c_{00}c_{11}-c_{01}c_{10}$$
+<div class="live">Here the determinant is <b data-live="det"></b>, giving concurrence $\KC=2|\det|$ = <b data-live="C"></b>.</div>
+<h3>Size grows fast</h3>
+<p>$n$ qubits need $2^n$ amplitudes. Fifty qubits need about $10^{15}$, which is why classical computers struggle to simulate quantum ones.</p>`,
+String.raw`
+<h3>Reduced states</h3>
+<p>Trace out qubit B to get qubit A's own density matrix, $\rho_A=\mathrm{Tr}_B|\Psi\rangle\langle\Psi|$. For a pure two-qubit state its Bloch vector has length</p>
+$$\Kr=\sqrt{1-\KC^2}$$
+<div class="live">Each qubit's arrow here has length <b data-live="r"></b>.</div>
+<h3>Schmidt decomposition</h3>
+<p>Any pure two-part state can be written as $|\Psi\rangle=\sum_k\sqrt{\lambda_k}\,|u_k\rangle\Kot|v_k\rangle$ with orthonormal $|u_k\rangle$, $|v_k\rangle$. One term means separable; more than one means entangled. The $\lambda_k$ are the eigenvalues of $\rho_A$, and the entanglement entropy is $-\sum\lambda_k\log_2\lambda_k$.</p>
+<h3>Operators on joint systems</h3>
+<p>Operators combine the same way: $(\hat A\Kot\hat B)(|a\rangle\Kot|b\rangle)=\hat A|a\rangle\Kot\hat B|b\rangle$. A CNOT gate is not of this form, which is why it can create entanglement from product states.</p>`],
+deriveTitle:'Why the Bell state can\'t be split',
+derive:[
+ {t:'Take a general product of two single-qubit states:',m:String.raw`(\alpha|0\rangle+\beta|1\rangle)\Kot(\gamma|0\rangle+\delta|1\rangle)`},
+ {t:'Multiply out term by term to read off the four amplitudes:',m:String.raw`c_{00}=\alpha\gamma,\quad c_{01}=\alpha\delta,\quad c_{10}=\beta\gamma,\quad c_{11}=\beta\delta`},
+ {t:'Your turn. What is $c_{00}c_{11}-c_{01}c_{10}$ for any product state?',q:{o:['0','1','$\\alpha\\delta$'],a:0,ok:'Right: $\\alpha\\gamma\\beta\\delta-\\alpha\\delta\\beta\\gamma=0$.',no:'Not quite. Multiply out both products; they contain the same four factors.'}},
+ {t:String.raw`Now the Bell state $\tfrac{1}{\sqrt2}(|00\rangle+|11\rangle)$ has $c_{00}=c_{11}=\tfrac{1}{\sqrt2}$ and $c_{01}=c_{10}=0$:`,m:String.raw`c_{00}c_{11}-c_{01}c_{10}=\tfrac12\ne0`},
+ {t:String.raw`So no choice of single-qubit states can produce it. It is entangled, with the maximum concurrence $\KC=1$.`}],
+myths:[
+ ['"Two qubits means two separate arrows"','Only for product states. In general a two-qubit state lives in a four-dimensional space and can\'t be pictured as two independent Bloch spheres.'],
+ ['"Entangled qubits must have been near each other"','They must have interacted at some point (or with a shared third system), but entanglement persists however far apart they move.'],
+ ['"Any superposition of two qubits is entangled"','$\\tfrac12(|00\\rangle+|01\\rangle+|10\\rangle+|11\\rangle)=|+\\rangle\\otimes|+\\rangle$ is a superposition of all four, yet separable.']],
+quiz:[
+ {q:'How many amplitudes does a three-qubit state need?',o:['3','6','8'],a:2,e:'$2^3=8$.'},
+ {q:'$(|0\\rangle+|1\\rangle)\\otimes|0\\rangle/\\sqrt2$ equals…',o:['$(|00\\rangle+|10\\rangle)/\\sqrt2$','$(|00\\rangle+|11\\rangle)/\\sqrt2$','$|01\\rangle$'],a:0,e:'Multiply each term by $|0\\rangle$.'},
+ {q:'A state with $c_{00}c_{11}-c_{01}c_{10}=0$ is…',o:['entangled','separable','unnormalised'],a:1,e:'The determinant test.'},
+ {q:'For a maximally entangled pair, each qubit alone is…',o:['in a definite pure state','maximally mixed (zero Bloch vector)','in state $|0\\rangle$'],a:1,e:'All the information is in the correlations.'},
+ {q:'Which gate can turn a product state into an entangled one?',o:['$H\\otimes I$','CNOT','$X\\otimes X$'],a:1,e:'Operators of the form $A\\otimes B$ never create entanglement.'}]
+});
+function state(P){const r=Math.PI/360,a=[Math.cos(P.ta*r),Math.sin(P.ta*r)],b=[Math.cos(P.tb*r),Math.sin(P.tb*r)],pr=[a[0]*b[0],a[0]*b[1],a[1]*b[0],a[1]*b[1]],bell=[Math.SQRT1_2,0,0,Math.SQRT1_2];
+ const v=pr.map((x,i)=>(1-P.e)*x+P.e*bell[i]),n=Math.hypot(...v)||1;return v.map(x=>x/n);}
+function conc(P){const c=state(P);return Math.min(1,2*Math.abs(c[0]*c[3]-c[1]*c[2]));}
+</script>
+</body>
+</html>

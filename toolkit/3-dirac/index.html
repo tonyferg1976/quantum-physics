@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'dirac',short:'Dirac notation',
+lede:'Paul Dirac\'s brackets make quantum mechanics readable. A ket is a state, a bra reads off overlaps, and their bracket is a probability amplitude. Here they are as arrows.',
+sceneLabel:'A state vector and two different measurement bases, with projections onto each',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{ph:30,be:45,basis:'B'},
+sym:{
+ ket:{tex:'|\\psi\\rangle',c:'#ffd166',name:'the state (ket)',tip:P=>`|ψ⟩ = cos ${P.ph}° |0⟩ + sin ${P.ph}° |1⟩`},
+ bra:{tex:'\\langle a|',c:'#38d9c6',name:'a basis state (bra)',tip:()=>'A bra reads off how much of the state lies along it'},
+ amp:{tex:'\\langle a|\\psi\\rangle',c:'#ff6e5a',name:'amplitude',tip:P=>{const r=Math.PI/180;return `⟨b₀|ψ⟩ = ${Math.cos((P.ph-P.be)*r).toFixed(3)}, ⟨b₁|ψ⟩ = ${Math.sin((P.ph-P.be)*r).toFixed(3)}`;}},
+ Pi:{tex:'|a\\rangle\\langle a|',c:'#bba8ff',name:'projector',tip:()=>'Drops the state onto one basis direction'}},
+controls:[
+ {k:'ph',sym:'ket',label:'state angle',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'be',sym:'bra',label:'second basis rotated by',min:0,max:90,step:1,fmt:v=>v+'°'}],
+buttons:[{id:'plus',label:'State = |+⟩',on:S=>S.set('ph',45)},{id:'zero',label:'State = |0⟩',on:S=>S.set('ph',0)},{id:'had',label:'Basis = |±⟩',on:S=>S.set('be',45)}],
+modes:{k:'basis',label:'Project onto',opts:[['A','Basis |0⟩, |1⟩'],['B','Rotated basis'],['both','Both']]},
+note:'For clarity this uses real amplitudes, so states are arrows in a flat plane. Probabilities are the squared lengths of the projections. (On the Bloch sphere of Station 10, every angle here is doubled.)',
+plotH:100,plotLabel:'Probabilities in each basis: squared projections, always summing to 1',
+camera:{az:0,el:1.3,r:9,target:[0,0,-.3],grid:false},
+sim(T,scene,S){
+ const P=S.P,K=2.6,V=(x,y)=>new T.Vector3(x*K,0,-y*K),r=Math.PI/180;
+ scene.add(new T.GridHelper(10,10,0x2a3370,0x161d44));
+ const arc=new T.Mesh(new T.TorusGeometry(K,.012,6,120,Math.PI),new T.MeshBasicMaterial({color:0x3a4680}));arc.rotation.x=-Math.PI/2;scene.add(arc);
+ const mk=c=>{const a=QO.arrow(T,c,.04);scene.add(a);return a;};
+ const A0=mk(0xa3aed0),A1=mk(0xa3aed0),B0=mk(0x38d9c6),B1=mk(0x38d9c6),psi=mk(0xffd166);
+ const la=(t,c)=>{const l=QO.label(T,t,c,.42);scene.add(l);return l;};const L0=la('|0⟩','#c8d0ea'),L1=la('|1⟩','#c8d0ea'),Lb0=la('|b₀⟩','#9bf0e4'),Lb1=la('|b₁⟩','#9bf0e4'),Lp=la('|ψ⟩','#ffe08a');
+ const proj=new T.Group();scene.add(proj);
+ function draw(){const p=P.ph*r,b=P.be*r;A0.set(V(1,0));A1.set(V(0,1));L0.position.copy(V(1.13,0));L1.position.copy(V(0,1.13));
+  const b0=[Math.cos(b),Math.sin(b)],b1=[-Math.sin(b),Math.cos(b)];B0.set(V(...b0));B1.set(V(...b1));Lb0.position.copy(V(b0[0]*1.15,b0[1]*1.15));Lb1.position.copy(V(b1[0]*1.15,b1[1]*1.15));
+  const s=[Math.cos(p),Math.sin(p)];psi.set(V(...s));Lp.position.copy(V(s[0]*1.12,s[1]*1.12)).add(new T.Vector3(0,.3,0));
+  const showA=P.basis!=='B',showB=P.basis!=='A';A0.visible=A1.visible=L0.visible=L1.visible=true;B0.visible=B1.visible=Lb0.visible=Lb1.visible=showB||S.hl==='bra';
+  proj.clear();const drop=(u,col)=>{const d=s[0]*u[0]+s[1]*u[1],foot=[u[0]*d,u[1]*d];proj.add(QO.rod(T,V(...s),V(...foot),.012,0xffffff,.5));proj.add(QO.rod(T,V(0,0),V(...foot),.05,col,.9));};
+  if(showA){drop([1,0],0xff6e5a);drop([0,1],0xff9bd2);}if(showB){drop(b0,0xff6e5a);drop(b1,0xff9bd2);}psi.mat.color.setHex(S.hl==='ket'?0xffffff:0xffd166);}
+ const chip=()=>{const p=P.ph*r,b=P.be*r;S.chip(`⟨b₀|ψ⟩ = ${Math.cos(p-b).toFixed(3)}, so P(b₀) = ${(Math.cos(p-b)**2).toFixed(3)}`);};
+ draw();chip();
+ return {
+  param(){draw();chip();S.dirty();},
+  hl(){draw();},
+  plot(g,W,H){const p=P.ph*r,b=P.be*r,top=16,base=H-20,cw=Math.min(54,(W-100)/5),rows=[[['P(0)',Math.cos(p)**2],['P(1)',Math.sin(p)**2]],[['P(b₀)',Math.cos(p-b)**2],['P(b₁)',Math.sin(p-b)**2]]];
+   const gw=2*cw+20,x0=(W-(2*gw+60))/2;rows.forEach((grp,gi)=>{const gx=x0+gi*(gw+60);QO.txt(g,gi?'rotated basis':'basis |0⟩, |1⟩',gx+gw/2,top-4,gi?'#38d9c6':'#c8d0ea','center');
+    grp.forEach(([lab,v],j)=>{const x=gx+j*(cw+20),h=v*(base-top-14);g.fillStyle=j?'rgba(255,155,210,.75)':'rgba(255,110,90,.75)';g.fillRect(x,base-h,cw,h);QO.txt(g,`${lab} ${v.toFixed(2)}`,x+cw/2,base+10,'#eaf0ff','center');});});
+   QO.line(g,[[x0-10,base],[x0+2*gw+70,base]],'#3a4680');}};
+},
+live:P=>{const r=Math.PI/180,p=P.ph*r,b=P.be*r;return {a0:Math.cos(p).toFixed(3),a1:Math.sin(p).toFixed(3),b0:Math.cos(p-b).toFixed(3),b1:Math.sin(p-b).toFixed(3),pb0:(Math.cos(p-b)**2).toFixed(3),pb1:(Math.sin(p-b)**2).toFixed(3)};},
+tour:[
+ {s:'Third in the toolkit: Dirac notation. It looks strange at first, but it is just a tidy way to write vectors and their overlaps. The gold arrow is a quantum state, written as a ket.',a:S=>{S.set('ph',30);S.set('be',45);S.set('basis','A');}},
+ {s:'The grey arrows are a basis, zero and one. Drop the state onto each one. The length of each shadow is an amplitude, written as a bra-ket bracket.'},
+ {s:'Square the amplitudes and you get probabilities. They always add to one, because the state has length one: that is Pythagoras.'},
+ {s:'Now look at the same state in a different basis, the teal pair. The projections change, so the probabilities change. Same state, different question.',a:S=>S.set('basis','B')},
+ {s:'Line the state up with b-zero and the answer becomes certain. A state is only uncertain relative to the question you ask.',a:S=>S.set('ph',45)},
+ {s:'Kets are states, bras are questions, and brackets are the answers. Open the maths tab for the rules.',a:S=>{S.set('basis','both');S.ping('maths');}}],
+maths:[String.raw`
+<h3>Kets, bras and brackets</h3>
+<p>A state is a ket $\Kket$. A basis state such as $|0\rangle$ written the other way round, $\langle 0|$, is a bra. Put them together and you get a number, the amplitude:</p>
+$$\Kket=\langle0|\psi\rangle\,|0\rangle+\langle1|\psi\rangle\,|1\rangle$$
+<p>The probability of finding the state in $|a\rangle$ is the squared amplitude, $|\Kamp|^2$.</p>
+<div class="live">Here $\langle0|\psi\rangle$ = <b data-live="a0"></b> and $\langle1|\psi\rangle$ = <b data-live="a1"></b>. In the rotated basis the amplitudes are <b data-live="b0"></b> and <b data-live="b1"></b>, giving probabilities <b data-live="pb0"></b> and <b data-live="pb1"></b>.</div>`,
+String.raw`
+<h3>The rules</h3>
+<p>A bra is the conjugate transpose of a ket. As columns and rows:</p>
+$$|\psi\rangle=\begin{pmatrix}\alpha\\\beta\end{pmatrix},\qquad\langle\psi|=\begin{pmatrix}\alpha^*&\beta^*\end{pmatrix},\qquad\langle\phi|\psi\rangle=\phi_0^*\psi_0+\phi_1^*\psi_1$$
+<ul><li>Normalised: $\langle\psi|\psi\rangle=1$.</li><li>Orthonormal basis: $\langle a|b\rangle=\delta_{ab}$.</li><li>Swapping flips to the conjugate: $\langle\phi|\psi\rangle=\langle\psi|\phi\rangle^*$.</li></ul>
+<h3>Projectors</h3>
+<p>Write the bra and ket the other way round and you get an operator. $\KPi$ drops any state onto $|a\rangle$:</p>
+$$\big(|a\rangle\langle a|\big)\Kket=\Kamp\,|a\rangle$$`,
+String.raw`
+<h3>Completeness</h3>
+<p>Summing the projectors of a whole orthonormal basis gives the identity:</p>
+$$\sum_a|a\rangle\langle a|=I$$
+<p>Insert this "resolution of the identity" anywhere to change basis: $\Kket=\sum_a|a\rangle\Kamp$. Many derivations in quantum mechanics are just this trick.</p>
+<h3>Operators and expectation values</h3>
+<p>An observable with eigenvalues $\lambda_a$ is $\hat A=\sum_a\lambda_a|a\rangle\langle a|$, and its average is</p>
+$$\langle\hat A\rangle=\langle\psi|\hat A|\psi\rangle=\sum_a\lambda_a|\Kamp|^2$$
+<h3>Continuous bases</h3>
+<p>Positions form a basis too: $\langle x|\psi\rangle=\psi(x)$, the wave function, and completeness becomes $\int|x\rangle\langle x|\,dx=I$. So $\langle\phi|\psi\rangle=\int\phi^*(x)\psi(x)\,dx$, the overlap integral used in Station 11.</p>`],
+deriveTitle:'Amplitudes in the |±⟩ basis',
+derive:[
+ {t:String.raw`Take a real state at angle $\varphi$, and the rotated basis state $|+\rangle$ at 45°:`,m:String.raw`\Kket=\cos\varphi\,|0\rangle+\sin\varphi\,|1\rangle,\qquad|+\rangle=\tfrac{1}{\sqrt2}\big(|0\rangle+|1\rangle\big)`},
+ {t:String.raw`The bra is the row version. Multiply out using $\langle0|0\rangle=\langle1|1\rangle=1$ and $\langle0|1\rangle=0$:`,m:String.raw`\langle+|\psi\rangle=\tfrac{1}{\sqrt2}\big(\cos\varphi+\sin\varphi\big)`},
+ {t:String.raw`Your turn. Square it and use $2\sin\varphi\cos\varphi=\sin2\varphi$. What is $P(+)$?`,q:{o:['$\\tfrac12(1+\\sin2\\varphi)$','$\\cos^2\\varphi$','$\\tfrac12$'],a:0,ok:'Right. At $\\varphi=45^\\circ$ it is 1 (the state is $|+\\rangle$), and at $\\varphi=0$ it is ½.',no:'Not quite. $(\\cos\\varphi+\\sin\\varphi)^2=1+2\\sin\\varphi\\cos\\varphi$; then halve.'}},
+ {t:String.raw`This matches the geometry: it is the squared cosine of the angle between the state and $|+\rangle$, since $\cos^2(\varphi-45^\circ)=\tfrac12(1+\sin2\varphi)$.`,m:String.raw`P(+)=|\langle+|\psi\rangle|^2=\cos^2(\varphi-45^\circ)`}],
+myths:[
+ ['"$\\langle\\phi|\\psi\\rangle$ and $\\langle\\psi|\\phi\\rangle$ are the same"','They are complex conjugates. Their sizes match, so probabilities agree, but phases differ.'],
+ ['"A bra is just a ket written backwards"','It is the conjugate transpose: a row vector with conjugated entries, which acts on kets to produce numbers.'],
+ ['"$|a\\rangle\\langle a|$ is a number"','Bra-then-ket is a number; ket-then-bra is an operator (a matrix).']],
+quiz:[
+ {q:'What does $\\langle a|\\psi\\rangle$ represent?',o:['A probability','An amplitude','An operator'],a:1,e:'Its squared size is the probability.'},
+ {q:'If $\\langle a|b\\rangle=0$, the states are…',o:['identical','orthogonal (perfectly distinguishable)','unnormalised'],a:1,e:'Zero overlap means no chance of mistaking one for the other.'},
+ {q:'What is $\\sum_a|a\\rangle\\langle a|$ for a complete orthonormal basis?',o:['0','The identity $I$','The Hamiltonian'],a:1,e:'The completeness relation.'},
+ {q:'For $|\\psi\\rangle=|0\\rangle$, what is $P(+)$?',o:['0','½','1'],a:1,e:'$\\langle+|0\\rangle=1/\\sqrt2$.'},
+ {q:'$\\langle x|\\psi\\rangle$ is…',o:['the wave function $\\psi(x)$','always 1','the momentum'],a:0,e:'Position-basis amplitudes are the wave function.'}]
+});
+</script>
+</body>
+</html>

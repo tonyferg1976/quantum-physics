@@ -20,6 +20,13 @@ QO.stations=[
 ].map(([n,slug,title,act])=>({n,slug,title,act,dir:String(n).padStart(2,'0')+'-'+slug}));
 QO.url=s=>QO.root+'stations/'+s.dir+'/index.html';
 QO.home=()=>QO.root+'index.html';
+QO.toolkit=[['complex','Complex numbers and phase'],['linalg','Vectors, matrices and eigenvalues'],['dirac','Dirac notation and Hilbert space'],['diffeq','Differential equations'],['fourier','Fourier transforms'],['probability','Probability and statistics'],['tensor','Tensor products']]
+ .map(([slug,title],i)=>({n:'T'+(i+1),idx:i,slug,title,dir:(i+1)+'-'+slug,tk:true}));
+QO.tkUrl=s=>QO.root+'toolkit/'+s.dir+'/index.html';
+QO.link=s=>s.tk?QO.tkUrl(s):QO.url(s);
+QO.needs={'blackbody':['probability'],'matter-waves':['complex'],'double-slit':['complex','fourier'],'born-rule':['complex','probability'],'schrodinger':['diffeq','complex'],'particle-in-a-box':['diffeq'],'uncertainty':['fourier','probability'],
+ 'superposition':['dirac','linalg'],'measurement':['dirac','probability'],'tunnelling':['diffeq'],'harmonic-oscillator':['diffeq','linalg'],'hydrogen':['diffeq'],'spin':['linalg','dirac'],'pauli':['tensor'],
+ 'entanglement':['tensor','dirac'],'bell':['probability','tensor'],'decoherence':['linalg','probability'],'qubits':['linalg','dirac','tensor']};
 
 QO.store=ns=>({get(k,d){try{const v=localStorage.getItem('qo.'+ns+'.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('qo.'+ns+'.'+k,JSON.stringify(v));}catch(e){}}});
 const gstore=QO.store('global');
@@ -125,7 +132,8 @@ if(SS){try{SS.addEventListener('voiceschanged',loadVoices);}catch(e){SS.onvoices
 
 /* ---------- the station ---------- */
 QO.station=function(cfg){
- const me=QO.stations.find(s=>s.slug===cfg.slug),i=me.n-1,prev=QO.stations[i-1],next=QO.stations[i+1],st=QO.store(cfg.slug),prog=QO.progress();
+ const tk=cfg.series==='toolkit',list=tk?QO.toolkit:QO.stations,me=list.find(s=>s.slug===cfg.slug),i=tk?me.idx:me.n-1,prev=list[i-1],next=list[i+1],st=QO.store((tk?'tk-':'')+cfg.slug),prog=QO.progress(),pkey=(tk?'tk-':'')+cfg.slug,L=QO.link;
+ const needs=tk?[]:(QO.needs[cfg.slug]||[]).map(k=>QO.toolkit.find(t=>t.slug===k));
  const P=Object.assign({},cfg.params||{}),sym=cfg.sym||{};
  for(const k in sym){const s=sym[k];MAC['\\K'+k]=`\\textcolor{${s.c.toLowerCase()}}{${s.tex}}`;COL[s.c.toLowerCase()]=k;}
  document.head.insertAdjacentHTML('beforeend',`<style>${Object.entries(sym).map(([k,s])=>`.k-${k}{color:${s.c}}`).join('')}</style>`);
@@ -137,10 +145,10 @@ QO.station=function(cfg){
  $('#app').innerHTML=`
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">${PHI}</svg>
 <div class="wrap top"><a class="brand" href="${QO.home()}">${LOGO}Quantum Observatory</a>
- <nav class="journey" aria-label="All stations">${QO.stations.map(s=>`<a href="${QO.url(s)}" class="${s===me?'now':prog[s.slug]&&prog[s.slug].done?'done':''}" title="${s.n}. ${esc(s.title)}" aria-label="Station ${s.n}: ${esc(s.title)}"></a>`).join('')}</nav>
- <span class="jl">Act ${me.act}: ${QO.acts[me.act-1]}. Station ${me.n} of 20</span></div>
+ <nav class="journey" aria-label="${tk?'Toolkit topics':'All stations'}">${list.map(s=>{const pk=(tk?'tk-':'')+s.slug;return `<a href="${L(s)}" class="${s===me?'now':prog[pk]&&prog[pk].done?'done':''}" title="${s.n}. ${esc(s.title)}" aria-label="${tk?'Toolkit':'Station'} ${s.n}: ${esc(s.title)}"></a>`;}).join('')}</nav>
+ <span class="jl">${tk?`Maths Toolkit: topic ${me.idx+1} of ${list.length}`:`Act ${me.act}: ${QO.acts[me.act-1]}. Station ${me.n} of 20`}</span></div>
 <div class="wrap head"><div><h1>${esc(me.title)}</h1><p>${cfg.lede}</p></div>
- <nav class="nav" aria-label="Station navigation">${prev?`<a href="${QO.url(prev)}">← ${prev.n}. ${esc(prev.title)}</a>`:''}<a href="${QO.home()}">Observatory map</a>${next?`<a href="${QO.url(next)}">${next.n}. ${esc(next.title)} →</a>`:''}</nav></div>
+ <nav class="nav" aria-label="Station navigation">${prev?`<a href="${L(prev)}">← ${prev.n}. ${esc(prev.title)}</a>`:''}<a href="${QO.home()}">Observatory map</a>${next?`<a href="${L(next)}">${next.n}. ${esc(next.title)} →</a>`:tk?`<a href="${QO.url(QO.stations[0])}">Start the journey →</a>`:''}</nav></div>
 <main class="wrap app">
  <div class="left">
   <div class="scene" id="scene" style="--ph:${ph}px">
@@ -161,7 +169,7 @@ QO.station=function(cfg){
  </div>
  <section class="panel" aria-label="Station content">
   <div class="tabs" role="tablist">
-   <button class="tab" role="tab" id="t-guide" aria-controls="p-guide">Guide</button><button class="tab" role="tab" id="t-maths" aria-controls="p-maths">The maths</button><button class="tab" role="tab" id="t-myths" aria-controls="p-myths">Misconceptions</button><button class="tab" role="tab" id="t-quiz" aria-controls="p-quiz">Checkpoint</button></div>
+   <button class="tab" role="tab" id="t-guide" aria-controls="p-guide">Guide</button><button class="tab" role="tab" id="t-maths" aria-controls="p-maths">The maths</button><button class="tab" role="tab" id="t-myths" aria-controls="p-myths">${tk?'Common slips':'Misconceptions'}</button><button class="tab" role="tab" id="t-quiz" aria-controls="p-quiz">Checkpoint</button></div>
   <div class="pane" id="p-guide" role="tabpanel" aria-labelledby="t-guide">
    <div class="prof"><svg class="phi" viewBox="0 0 120 150" role="img" aria-label="Professor Phi, your holographic guide"><use href="#phiArt"/></svg><div class="bubble"><div class="who">Professor Phi <small>your guide</small></div><div id="say"></div></div></div>
    <div class="dots" id="dots"></div>
@@ -170,18 +178,19 @@ QO.station=function(cfg){
   </div>
   <div class="pane" id="p-maths" role="tabpanel" aria-labelledby="t-maths" hidden>
    <h2>The maths</h2>
-   <div class="depth" role="group" aria-label="Maths depth"><button data-depth="0">Intuitive</button><button data-depth="1">Undergraduate</button><button data-depth="2">Advanced</button></div>
+   <div class="depth" role="group" aria-label="Maths depth">${(cfg.depthLabels||['Intuitive','Undergraduate','Advanced']).map((d,j)=>`<button data-depth="${j}">${d}</button>`).join('')}</div>
+   ${needs.length?`<p class="note">Need a refresher? Maths Toolkit: ${needs.map(t=>`<a href="${QO.tkUrl(t)}">${esc(t.title)}</a>`).join(', ')}.</p>`:''}
    <p class="note">Hover or tap any coloured symbol to light it up in the experiment.</p>
    <div class="legend">${Object.entries(sym).map(([k,s])=>`<button data-h="${k}"><span class="k-${k}">${tex(s.tex)}</span>${esc(s.name)}</button>`).join('')}</div>
    <div data-level="0">${md(cfg.maths[0])}</div>
    <div data-level="1" hidden>${md(cfg.maths[1])}${cfg.derive?`<h3>${esc(cfg.deriveTitle||'Derive it yourself')}</h3><ol class="steps" id="steps"></ol><div class="row"><button class="btn hot" id="stepNext">Next step</button><button class="btn" id="stepReset">Start over</button></div>`:''}</div>
    <div data-level="2" hidden>${md(cfg.maths[2])}</div>
   </div>
-  <div class="pane" id="p-myths" role="tabpanel" aria-labelledby="t-myths" hidden><h2>Common misconceptions</h2>${cfg.myths.map(m=>`<div class="myth"><h3>${md(m[0])}</h3><p>${md(m[1])}</p></div>`).join('')}</div>
-  <div class="pane" id="p-quiz" role="tabpanel" aria-labelledby="t-quiz" hidden><h2>Checkpoint</h2><p class="note">Score ${Math.ceil(cfg.quiz.length*.8)} out of ${cfg.quiz.length} to complete the station. Answers are saved on this device.</p><div id="quiz"></div><div class="score" id="score"></div><button class="btn" id="quizReset">Try again</button></div>
+  <div class="pane" id="p-myths" role="tabpanel" aria-labelledby="t-myths" hidden><h2>${tk?'Common slips':'Common misconceptions'}</h2>${cfg.myths.map(m=>`<div class="myth"><h3>${md(m[0])}</h3><p>${md(m[1])}</p></div>`).join('')}</div>
+  <div class="pane" id="p-quiz" role="tabpanel" aria-labelledby="t-quiz" hidden><h2>Checkpoint</h2><p class="note">Score ${Math.ceil(cfg.quiz.length*.8)} out of ${cfg.quiz.length} to complete the ${tk?'topic':'station'}. Answers are saved on this device.</p><div id="quiz"></div><div class="score" id="score"></div><button class="btn" id="quizReset">Try again</button></div>
  </section>
 </main>
-<p class="wrap foot">Quantum Observatory, Station ${me.n} of 20.${cfg.foot?' '+cfg.foot:''}</p>`;
+<p class="wrap foot">Quantum Observatory, ${tk?'Maths Toolkit topic '+(me.idx+1)+' of 7':'Station '+me.n+' of 20'}.${cfg.foot?' '+cfg.foot:''}</p>`;
  tagMath(document);
 
  /* state API for sims */
@@ -230,8 +239,8 @@ QO.station=function(cfg){
  function renderQuiz(){$('#quiz').innerHTML=Q.map((x,i)=>{const got=ans[i];return `<div class="q"><p>${i+1}. ${md(x.q)}</p><div class="opts">${x.o.map((o,j)=>`<button data-i="${i}" data-j="${j}" ${got!=null?'disabled':''} class="${got!=null&&j===x.a?'right':got===j?'wrong':''}">${md(o)}</button>`).join('')}</div>${got!=null?`<div class="fb">${got===x.a?'Correct. ':'Not quite. '}${md(x.e)}</div>`:''}</div>`;}).join('');tagMath($('#quiz'));
   $$('#quiz [data-i]').forEach(b=>b.onclick=()=>{ans[+b.dataset.i]=+b.dataset.j;st.set('quiz',ans);renderQuiz();});
   const done=Object.keys(ans).length,sc=Q.reduce((s,x,i)=>s+(ans[i]===x.a?1:0),0);let msg;
-  if(done<Q.length)msg=`${sc} correct so far, ${Q.length-done} to go`;else{QO.markDone(cfg.slug,sc,Q.length);msg=sc>=need?`${sc} / ${Q.length}: Station ${me.n} complete.`:`${sc} / ${Q.length}: review the maths tab and try again.`;}
-  $('#score').innerHTML=esc(msg)+(done===Q.length&&sc>=need&&next?` <a href="${QO.url(next)}">On to ${esc(next.title)} →</a>`:'');}
+  if(done<Q.length)msg=`${sc} correct so far, ${Q.length-done} to go`;else{QO.markDone(pkey,sc,Q.length);msg=sc>=need?`${sc} / ${Q.length}: ${tk?'Topic':'Station'} ${me.n} complete.`:`${sc} / ${Q.length}: review the maths tab and try again.`;}
+  $('#score').innerHTML=esc(msg)+(done===Q.length&&sc>=need&&next?` <a href="${L(next)}">On to ${esc(next.title)} →</a>`:'');}
  $('#quizReset').onclick=()=>{ans={};st.set('quiz',ans);renderQuiz();};renderQuiz();
 
  /* narrator */

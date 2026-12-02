@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'probability',short:'Probability',
+lede:'Quantum mechanics predicts probabilities, not single outcomes. Drop balls through a board of pegs and watch averages, spreads and the bell curve emerge from pure chance.',
+sceneLabel:'A Galton board: balls bouncing left or right off pegs into bins',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{R:12,p:.5},
+sym:{
+ P:{tex:'P(k)',c:'#ffd166',name:'probability',tip:()=>'Chance of landing in bin k'},
+ mu:{tex:'\\mu',c:'#ff6e5a',name:'mean',tip:P=>`μ = Rp = ${(P.R*P.p).toFixed(2)}`},
+ s:{tex:'\\sigma',c:'#38d9c6',name:'standard deviation',tip:P=>`σ = √(Rp(1−p)) = ${Math.sqrt(P.R*P.p*(1-P.p)).toFixed(2)}`},
+ p:{tex:'p',c:'#bba8ff',name:'chance of bouncing right',tip:P=>`p = ${P.p.toFixed(2)}`}},
+controls:[
+ {k:'R',label:'Rows of pegs R',color:'#eaf0ff',min:4,max:16,step:1,fmt:v=>String(v)},
+ {k:'p',sym:'p',label:'chance of bouncing right',min:.1,max:.9,step:.01,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'one',label:'Drop one',hot:true,on:S=>S.drop(1)},{id:'many',label:'Drop 500',on:S=>S.drop(500)},{id:'clr',label:'Clear',on:S=>S.clear()}],
+note:'Each peg sends a ball right with probability p and left otherwise. The bin a ball lands in counts its right-bounces k, from 0 to R.',
+plotH:110,plotLabel:'Counts per bin (bars), the exact binomial prediction (white) and the normal curve (gold)',
+camera:{az:0,el:.12,r:17,target:[0,5,0]},
+sim(T,scene,S){
+ const P=S.P,dx=.55,dy=.55,BH=2.8;let top=8,bars=[],pegs=new T.Group(),bins=[],balls=[],pend=0,acc=0,n=0;scene.add(pegs);
+ const binG=new T.Group();scene.add(binG);const stacks=new T.Group();scene.add(stacks);
+ const ballGeo=new T.SphereGeometry(.13,10,8),ballMat=new T.MeshStandardMaterial({color:0xffd166,emissive:0x664400,metalness:.3,roughness:.4});
+ const meanLine=QO.rod(T,new T.Vector3(0,0,0),new T.Vector3(0,1,0),.03,0xff6e5a);scene.add(meanLine);
+ function build(){[pegs,binG,stacks].forEach(g=>{g.children.forEach(c=>c.geometry&&c.geometry.dispose());g.clear();});balls.forEach(b=>scene.remove(b.m));balls=[];
+  top=P.R*dy+BH+.4;const pm=new T.MeshStandardMaterial({color:0x8a96d0,metalness:.6,roughness:.3});for(let r=0;r<P.R;r++)for(let j=0;j<=r;j++){const m=new T.Mesh(new T.SphereGeometry(.07,10,8),pm);m.position.set((j-r/2)*dx,top-r*dy,0);pegs.add(m);}
+  top=P.R*dy+BH+.4;const by=BH;bars=[];for(let k=0;k<=P.R;k++){const m=new T.Mesh(new T.BoxGeometry(dx*.8,1,.4),ballMat);m.position.set((k-P.R/2)*dx,0,0);m.scale.y=.001;stacks.add(m);bars.push(m);}for(let k=0;k<=P.R+1;k++){const x=(k-(P.R+1)/2)*dx;const w=new T.Mesh(new T.BoxGeometry(.03,by,.6),new T.MeshStandardMaterial({color:0x3a4680,transparent:true,opacity:.6}));w.position.set(x,by/2,0);binG.add(w);}
+  bins=new Array(P.R+1).fill(0);n=0;meanLine.position.set((P.R*P.p-P.R/2)*dx,0,.35);meanLine.scale.y=by+.2;S.dirty();chip();}
+ function spawn(){const b={m:new T.Mesh(ballGeo,ballMat),r:0,k:0,t:0,x:0,y:top+.6};scene.add(b.m);b.m.position.set(0,b.y,0);balls.push(b);}
+ function land(k){bins[k]++;n++;const mx=Math.max(...bins);bars.forEach((b,j)=>{const h=Math.max(.001,bins[j]/mx*BH*.95);b.scale.y=h;b.position.y=h/2;});S.dirty();chip();}
+ S.drop=k=>{pend+=k;};S.clear=()=>build();
+ const chip=()=>{let m=0,v=0;bins.forEach((c,k)=>{m+=k*c;});m=n?m/n:0;bins.forEach((c,k)=>{v+=c*(k-m)**2;});v=n?v/n:0;S.chip(n?`${n} balls: measured mean ${m.toFixed(2)}, σ ${Math.sqrt(v).toFixed(2)} (predicted ${(P.R*P.p).toFixed(2)}, ${Math.sqrt(P.R*P.p*(1-P.p)).toFixed(2)})`:'Drop some balls');};
+ build();
+ return {
+  param(){build();},
+  hl(k){meanLine.material.color.setHex(k==='mu'?0xffffff:0xff6e5a);},
+  update(dt){if(pend>0){const fast=pend>5;if(fast){const kk=Math.min(pend,25);pend-=kk;for(let i=0;i<kk;i++){let k=0;for(let r=0;r<P.R;r++)if(Math.random()<P.p)k++;land(k);}}else{acc+=dt*3;if(acc>=1){acc--;pend--;spawn();}}}
+   for(const b of balls){b.t+=dt*5;while(b.t>=1&&b.r<P.R){b.t-=1;if(Math.random()<P.p)b.k++;b.r++;}const frac=Math.min(1,b.t),x0=(b.k-(b.r)/2)*dx;
+    if(b.r<P.R){b.m.position.set(x0+(Math.random()<0?0:0),top-b.r*dy+.15-(frac*dy),0);}else{b.m.position.y-=dt*6;b.m.position.x=(b.k-P.R/2)*dx;if(b.m.position.y<.3){scene.remove(b.m);b.done=true;land(b.k);}}}
+   balls=balls.filter(b=>!b.done);},
+  plot(g,W,H){const L=14,Rr=W-14,top2=14,base=H-16,nb=P.R+1,bw=(Rr-L)/nb,pr=k=>{let c=1;for(let i=0;i<k;i++)c=c*(P.R-i)/(i+1);return c*Math.pow(P.p,k)*Math.pow(1-P.p,P.R-k);};
+   const pk=[...Array(nb)].map((_,k)=>pr(k)),mx=Math.max(...pk,n?Math.max(...bins)/n:0);
+   g.fillStyle='rgba(255,209,102,.55)';bins.forEach((c,k)=>{const h=(n?c/n:0)/mx*(base-top2);g.fillRect(L+k*bw+1,base-h,bw-2,h);});
+   QO.line(g,pk.map((v,k)=>[L+(k+.5)*bw,base-v/mx*(base-top2)]),'#eaf0ff',1.5,[3,3]);
+   const mu=P.R*P.p,sg=Math.sqrt(P.R*P.p*(1-P.p)),pts=[];for(let x=-.5;x<=P.R+.5;x+=.05)pts.push([L+(x+.5)*bw,base-Math.exp(-((x-mu)**2)/(2*sg*sg))/(sg*Math.sqrt(2*Math.PI))/mx*(base-top2)]);QO.line(g,pts,'#ffd166',1.6);
+   QO.line(g,[[L+(mu+.5)*bw,top2],[L+(mu+.5)*bw,base]],'#ff6e5a',1.2);QO.txt(g,'μ',L+(mu+.5)*bw+4,top2+2,'#ff6e5a');}};
+},
+live:P=>({mu:(P.R*P.p).toFixed(2),var:(P.R*P.p*(1-P.p)).toFixed(2),sd:Math.sqrt(P.R*P.p*(1-P.p)).toFixed(2)}),
+tour:[
+ {s:'Sixth in the toolkit: probability. Quantum mechanics only ever tells you the odds, so we need the language of odds. This is a Galton board.',a:S=>{S.set('R',12);S.set('p',.5);S.clear();}},
+ {s:'Each ball bounces left or right at every peg, completely at random. Watch one fall. There\'s no telling where it will land.',a:S=>S.drop(3)},
+ {s:'Now drop five hundred. Individually unpredictable, but together they form a smooth, predictable shape, the bell curve. That is exactly how quantum predictions work.',a:S=>S.drop(500)},
+ {s:'Two numbers summarise the pile. The mean, where it balances, and the standard deviation, how spread out it is. Both match the predictions closely.'},
+ {s:'Tilt the odds so balls go right seventy percent of the time. The whole distribution shifts. The mean is the number of rows times p.',a:S=>{S.set('p',.7);S.drop(500);}},
+ {s:'In quantum mechanics, the average of many measurements is the expectation value, and the spread is the uncertainty. Open the maths tab.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Mean and spread</h3>
+<p>If outcome $k$ has probability $\KP$, the probabilities add to 1, and the mean and standard deviation are</p>
+$$\Kmu=\sum_k k\,\KP,\qquad \Ks^2=\sum_k (k-\Kmu)^2\,\KP$$
+<div class="live">For your board: $\Kmu$ = <b data-live="mu"></b>, $\Ks$ = <b data-live="sd"></b>.</div>`,
+String.raw`
+<h3>The binomial distribution</h3>
+<p>$R$ independent bounces, each right with probability $\Kp$. The chance of exactly $k$ rights is</p>
+$$\KP=\binom{R}{k}\Kp^k(1-\Kp)^{R-k},\qquad\Kmu=R\Kp,\qquad\Ks^2=R\Kp(1-\Kp)$$
+<div class="live">Variance here: <b data-live="var"></b>.</div>
+<h3>Continuous distributions</h3>
+<p>For a continuous variable, a probability density $\rho(x)$ gives $P(a\le x\le b)=\int_a^b\rho\,dx$, with $\int\rho\,dx=1$, $\Kmu=\int x\rho\,dx$ and $\Ks^2=\int(x-\Kmu)^2\rho\,dx$. For a quantum particle, $\rho=|\psi|^2$.</p>`,
+String.raw`
+<h3>The central limit theorem</h3>
+<p>Add up many independent random steps and the total tends to a normal (Gaussian) distribution, whatever each step looks like:</p>
+$$\KP\approx\frac{1}{\Ks\sqrt{2\pi}}\,e^{-(k-\Kmu)^2/2\Ks^2}$$
+<p>This is why Gaussians appear everywhere, including the random phase kicks of decoherence (Station 19).</p>
+<h3>Quantum expectation values</h3>
+<p>For an observable with eigenvalues $a$ and outcome probabilities $|\langle a|\psi\rangle|^2$:</p>
+$$\langle A\rangle=\sum_a a\,|\langle a|\psi\rangle|^2=\langle\psi|\hat A|\psi\rangle,\qquad(\Delta A)^2=\langle A^2\rangle-\langle A\rangle^2$$
+<h3>Statistical error</h3>
+<p>From $N$ measurements the sample mean has uncertainty $\Ks/\sqrt N$. Four times the data halves the error bar, as you saw in the Bell test of Station 18.</p>`],
+deriveTitle:'The mean and spread of the Galton board',
+derive:[
+ {t:String.raw`Write the bin number as a sum of $R$ independent bounces, $k=X_1+X_2+\dots+X_R$, where each $X_i$ is 1 (right) or 0 (left).`},
+ {t:'For one bounce, the mean is easy:',m:String.raw`\langle X_i\rangle=1\cdot\Kp+0\cdot(1-\Kp)=\Kp`},
+ {t:String.raw`Its variance uses $\langle X_i^2\rangle=\Kp$ (since $1^2=1$):`,m:String.raw`\mathrm{Var}(X_i)=\langle X_i^2\rangle-\langle X_i\rangle^2=\Kp-\Kp^2=\Kp(1-\Kp)`},
+ {t:'Your turn. Means always add, and variances add for independent steps. What is the variance of $k$?',q:{o:['$Rp(1-p)$','$R^2p(1-p)$','$p(1-p)$'],a:0,ok:'Right. So $\\sigma=\\sqrt{Rp(1-p)}$ grows like $\\sqrt R$, not $R$.',no:'Not quite. Add $R$ identical variances $p(1-p)$.'}},
+ {t:String.raw`So the mean grows like $R$ but the spread only like $\sqrt R$. Relative to the mean, the pile gets sharper with more rows.`,m:String.raw`\Kmu=R\Kp,\qquad\Ks=\sqrt{R\Kp(1-\Kp)}`}],
+myths:[
+ ['"After five lefts, a right is due"','Each bounce is independent. Past results don\'t change the next one\'s odds. (This is the gambler\'s fallacy.)'],
+ ['"The most likely outcome is what usually happens"','With many bins, even the most likely one may happen only rarely. Quantum predictions are about whole distributions.'],
+ ['"Quantum probabilities are like a Galton board, randomness from unknown details"','A Galton board is random because of details we don\'t track. Quantum probabilities show interference and violate Bell inequalities, which no hidden-detail model of this local kind can do.']],
+quiz:[
+ {q:'A board has 10 rows and $p=0.5$. Where is the mean?',o:['Bin 5','Bin 10','Bin 2.5'],a:0,e:'$\\mu=Rp=5$.'},
+ {q:'Quadrupling the number of rows multiplies the spread $\\sigma$ by…',o:['4','2','1'],a:1,e:'$\\sigma\\propto\\sqrt R$.'},
+ {q:'Probabilities of all possible outcomes must add up to…',o:['0','1','100'],a:1,e:'Something certainly happens.'},
+ {q:'In quantum mechanics, $\\langle\\psi|\\hat A|\\psi\\rangle$ is…',o:['the average result of measuring $A$','the most likely result','the largest eigenvalue'],a:0,e:'The expectation value.'},
+ {q:'To halve the statistical error on a measured average, you need…',o:['twice as many runs','four times as many runs','half as many runs'],a:1,e:'Error falls as $1/\\sqrt N$.'}]
+});
+</script>
+</body>
+</html>

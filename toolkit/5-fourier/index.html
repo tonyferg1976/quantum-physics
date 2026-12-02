@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+const SHAPES={square:{name:'Square wave',c:n=>n%2?4/(Math.PI*n):0,f:x=>Math.sign(Math.sin(x))||0,sin:true},saw:{name:'Sawtooth',c:n=>2*(n%2?1:-1)/n,f:x=>{let y=((x+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return y;},sin:true},
+ tri:{name:'Triangle',c:n=>n%2?8/(Math.PI*Math.PI*n*n)*(((n-1)/2)%2?-1:1):0,f:x=>2/Math.PI*Math.asin(Math.sin(x)),sin:true},
+ pulse:{name:'Narrow pulse',c:n=>n===0?.5*.5*Math.sqrt(2/Math.PI)*1:Math.sqrt(2/Math.PI)*.5*Math.exp(-n*n*.25/2)*1,f:x=>{let y=((x+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.exp(-y*y/(2*.25));},sin:false}};
+QO.station({
+series:'toolkit',slug:'fourier',short:'Fourier transforms',
+lede:'Any shape can be built from simple waves. The recipe, how much of each wavelength, is the Fourier transform. In quantum mechanics that recipe is the momentum distribution.',
+sceneLabel:'Sine waves of different frequencies stacked behind, adding up to a target shape in front',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{shape:'square',N:5,w:.5},
+sym:{
+ f:{tex:'f(x)',c:'#ffd166',name:'the shape',tip:P=>SHAPES[P.shape].name},
+ cn:{tex:'c_n',c:'#38d9c6',name:'Fourier coefficients',tip:()=>'How much of wave number n is in the mix'},
+ k:{tex:'k',c:'#ff6e5a',name:'wave number',tip:()=>'Number of wiggles per 2π'},
+ sig:{tex:'\\sigma',c:'#bba8ff',name:'pulse width',tip:P=>`σ = ${P.w.toFixed(2)}`}},
+controls:[
+ {k:'shape',sym:'f',label:'target shape',type:'select',opts:Object.entries(SHAPES).map(([k,v])=>[k,v.name])},
+ {k:'N',sym:'k',label:'highest wave number used',min:1,max:40,step:1,fmt:v=>String(v)},
+ {k:'w',sym:'sig',label:'pulse width (narrow pulse only)',min:.15,max:1.5,step:.01,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'one',label:'Just one wave',on:S=>S.set('N',1)},{id:'many',label:'Forty waves',on:S=>S.set('N',40)}],
+note:'Behind: each component wave, scaled by its coefficient. Front: their sum (gold) against the target (white, dashed). Watch the overshoot that never goes away at a sharp jump: the Gibbs phenomenon.',
+plotH:96,plotLabel:'The recipe: size of each coefficient |cₙ| against wave number n',
+camera:{az:.5,el:.35,r:12,target:[0,1.2,-2]},
+sim(T,scene,S){
+ const P=S.P,NP=400,sx=4/Math.PI*.95,ys=1.6;const xs=[];for(let i=0;i<NP;i++)xs.push(-Math.PI+2*Math.PI*i/(NP-1));
+ const coef=n=>{const s=SHAPES[P.shape];if(P.shape==='pulse'){const w=P.w;return n===0?w/Math.sqrt(2*Math.PI):2*w/Math.sqrt(2*Math.PI)*Math.exp(-n*n*w*w/2);}return s.c(n);};
+ const target=x=>P.shape==='pulse'?(()=>{let y=((x+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.exp(-y*y/(2*P.w*P.w));})():SHAPES[P.shape].f(x);
+ const mkLine=(c,o,d)=>{const l=new T.Line(new T.BufferGeometry().setFromPoints(xs.map(()=>new T.Vector3())),d?new T.LineDashedMaterial({color:c,dashSize:.12,gapSize:.08,transparent:true,opacity:o}):new T.LineBasicMaterial({color:c,transparent:true,opacity:o}));scene.add(l);return l;};
+ const sum=mkLine(0xffd166,1),tgt=mkLine(0xeaf0ff,.6,true);const comps=new T.Group();scene.add(comps);
+ scene.add(QO.rod(T,new T.Vector3(-4,ys,0),new T.Vector3(4,ys,0),.01,0x4a56a8));
+ function build(){comps.children.forEach(c=>c.geometry.dispose());comps.clear();const isSin=SHAPES[P.shape].sin,ns=[];for(let n=P.shape==='pulse'?0:1;n<=P.N;n++)if(Math.abs(coef(n))>1e-9)ns.push(n);
+  const amax=Math.max(...ns.map(n=>Math.abs(coef(n))),1e-9);
+  ns.forEach((n,j)=>{const a=coef(n),z=-.6-j*(4/Math.max(1,ns.length-1||1)),pts=xs.map(x=>new T.Vector3(x*sx,ys+.9*(isSin?Math.sin(n*x):Math.cos(n*x))*a/amax,z)),c=new T.Color().setHSL(.48+.3*j/Math.max(1,ns.length),.7,.6);
+   comps.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:c,transparent:true,opacity:.35+.55*Math.abs(a)/amax})));});
+  const sp=sum.geometry.attributes.position,tp=tgt.geometry.attributes.position;
+  for(let i=0;i<NP;i++){const x=xs[i];let v=0;for(let n=P.shape==='pulse'?0:1;n<=P.N;n++){const a=coef(n);if(a)v+=a*(isSin?Math.sin(n*x):Math.cos(n*x));}sp.setXYZ(i,x*sx,ys+v*(P.shape==='saw'?.35:1),0);tp.setXYZ(i,x*sx,ys+target(x)*(P.shape==='saw'?.35:1),0);}
+  sp.needsUpdate=tp.needsUpdate=true;tgt.computeLineDistances();}
+ const chip=()=>{let e=0;const isSin=SHAPES[P.shape].sin;for(let i=0;i<NP;i++){const x=xs[i];let v=0;for(let n=P.shape==='pulse'?0:1;n<=P.N;n++){const a=coef(n);if(a)v+=a*(isSin?Math.sin(n*x):Math.cos(n*x));}e+=(v-target(x))**2;}S.chip(`${P.N} wave number${P.N===1?'':'s'}: average error ${Math.sqrt(e/NP).toFixed(3)}`);};
+ build();chip();
+ return {
+  param(){build();chip();S.dirty();},
+  hl(k){comps.children.forEach(l=>l.material.opacity=k==='cn'||k==='k'?.95:.5);sum.material.color.setHex(k==='f'?0xffffff:0xffd166);},
+  plot(g,W,H){const L=24,Rr=W-14,top=14,base=H-18,n0=P.shape==='pulse'?0:1,X=n=>L+(n-n0+.5)/(41-n0)*(Rr-L),bw=Math.max(2,(Rr-L)/42-2);let mx=0;for(let n=n0;n<=40;n++)mx=Math.max(mx,Math.abs(coef(n)));
+   for(let n=n0;n<=40;n++){const a=Math.abs(coef(n)),h=a/mx*(base-top);g.fillStyle=n<=P.N?'#38d9c6':'rgba(56,217,198,.22)';g.fillRect(X(n)-bw/2,base-h,bw,h);}
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');[n0,10,20,30,40].forEach(n=>QO.txt(g,String(n),X(n),base+10,'#a3aed0','center'));QO.txt(g,'used',Rr,top,'#38d9c6','right');}};
+},
+live:P=>({dx:P.w.toFixed(2),dk:(1/P.w).toFixed(2),pr:'1.00'}),
+tour:[
+ {s:'Fifth in the toolkit: Fourier analysis. Joseph Fourier claimed in 1807 that any repeating shape is a sum of plain sine waves. Let\'s build a square wave out of curves.',a:S=>{S.set('shape','square');S.set('N',1);}},
+ {s:'One sine wave is a rough first guess. Now add the third harmonic, then the fifth. Each correction sharpens the corners.',a:S=>S.set('N',5)},
+ {s:'With forty waves the square is nearly perfect, except for a small overshoot at each jump. It never vanishes, however many waves you add. That\'s the Gibbs phenomenon.',a:S=>S.set('N',40)},
+ {s:'The chart below is the recipe: how much of each wave number. Sharp features need lots of high wave numbers.'},
+ {s:'Now a narrow pulse. Its recipe is spread over many wave numbers. Widen the pulse and the recipe narrows. Narrow in one, wide in the other.',a:S=>{S.set('shape','pulse');S.set('w',.3);S.set('N',40);}},
+ {s:'For a wave function, the recipe is the momentum distribution. That trade-off is the uncertainty principle of Station 9. Open the maths tab.',a:S=>{S.set('w',1);S.ping('maths');}}],
+maths:[String.raw`
+<h3>Shapes from waves</h3>
+<p>A shape that repeats every $2\pi$ can be written as a sum of sines and cosines:</p>
+$$\Kf=\sum_{\Kk}\Kcn\,e^{i\Kk x}$$
+<p>The list of coefficients $\Kcn$ is the recipe. Smooth shapes need only a few; sharp corners need many.</p>
+<p>For a pulse of width $\Ksig$ = <b data-live="dx"></b>, the recipe has width about $1/\Ksig$ = <b data-live="dk"></b>.</p>`,
+String.raw`
+<h3>Finding the coefficients</h3>
+<p>Different waves are orthogonal over one period, so each coefficient is an overlap integral:</p>
+$$\Kcn=\frac{1}{2\pi}\int_{-\pi}^{\pi}\Kf\,e^{-i\Kk x}\,dx$$
+<p>For the square wave this gives only odd sines, $\frac{4}{\pi\Kk}\sin\Kk x$.</p>
+<h3>The transform</h3>
+<p>For a shape that doesn't repeat, the sum becomes an integral over all wave numbers:</p>
+$$\tilde f(\Kk)=\frac{1}{\sqrt{2\pi}}\int f(x)\,e^{-i\Kk x}\,dx,\qquad f(x)=\frac{1}{\sqrt{2\pi}}\int\tilde f(\Kk)\,e^{i\Kk x}\,d\Kk$$`,
+String.raw`
+<h3>Momentum space</h3>
+<p>With $p=\hbar\Kk$, the Fourier transform of a wave function is its momentum wave function, $\phi(p)$. $|\phi(p)|^2$ gives momentum probabilities, exactly as $|\psi(x)|^2$ gives position probabilities.</p>
+<h3>Width trade-off</h3>
+<p>A Gaussian of width $\Ksig$ transforms into a Gaussian of width $1/\Ksig$:</p>
+$$e^{-x^2/2\Ksig^2}\ \longleftrightarrow\ \Ksig\,e^{-\Ksig^2\Kk^2/2}$$
+<p>Applied to probability amplitudes this gives $\Delta x\,\Delta p\ge\hbar/2$.</p>
+<h3>Parseval's theorem</h3>
+<p>$\int|f|^2dx=\int|\tilde f|^2d\Kk$: total probability is the same in either description. The Fourier transform is unitary, a rotation in Hilbert space from the position basis to the momentum basis.</p>
+<h3>Derivatives become multiplication</h3>
+<p>Differentiating $e^{i\Kk x}$ multiplies it by $i\Kk$. That is why the momentum operator is $-i\hbar\,\partial/\partial x$, and why free-particle evolution is simple in momentum space: each component just picks up a phase $e^{-i\hbar\Kk^2t/2m}$.</p>`],
+deriveTitle:'Coefficients of a square wave',
+derive:[
+ {t:String.raw`A square wave is $+1$ on $(0,\pi)$ and $-1$ on $(-\pi,0)$. It is odd, so it needs only sines, $\Kf=\sum b_n\sin nx$, with`,m:String.raw`b_n=\frac{1}{\pi}\int_{-\pi}^{\pi}\Kf\sin nx\,dx=\frac{2}{\pi}\int_0^{\pi}\sin nx\,dx`},
+ {t:'Do the integral:',m:String.raw`b_n=\frac{2}{\pi}\left[\frac{-\cos nx}{n}\right]_0^\pi=\frac{2}{\pi n}\big(1-\cos n\pi\big)`},
+ {t:String.raw`Your turn. $\cos n\pi=(-1)^n$. Which coefficients vanish?`,q:{o:['The even ones','The odd ones','None'],a:0,ok:'Right: for even $n$, $1-1=0$. For odd $n$, $1-(-1)=2$.',no:'Not quite. For even $n$, $\\cos n\\pi=1$ and the bracket is zero.'}},
+ {t:String.raw`So only odd harmonics appear, each with size $4/\pi n$:`,m:String.raw`\Kf=\frac{4}{\pi}\left(\sin x+\frac{\sin3x}{3}+\frac{\sin5x}{5}+\cdots\right)`},
+ {t:String.raw`The coefficients fall off only as $1/n$, slowly, because of the sharp jumps. A smooth triangle wave's fall as $1/n^2$. Compare them in the recipe chart.`}],
+myths:[
+ ['"Adding enough waves always gives an exact match"','At a jump, partial sums always overshoot by about 9% of the jump size (Gibbs). They converge everywhere except exactly at the discontinuity, in the right average sense.'],
+ ['"The Fourier transform loses information"','It is invertible. Position and momentum descriptions contain exactly the same information.'],
+ ['"High frequencies only matter for noisy signals"','Any sharp feature, such as a tightly localised particle, needs high wave numbers, meaning large momenta.']],
+quiz:[
+ {q:'Which wave numbers appear in a square wave?',o:['Only odd ones','Only even ones','All of them equally'],a:0,e:'$b_n\\propto1-(-1)^n$.'},
+ {q:'Making a pulse narrower makes its Fourier recipe…',o:['narrower','wider','unchanged'],a:1,e:'Width in $x$ times width in $k$ is roughly constant.'},
+ {q:'In quantum mechanics, the Fourier transform of $\\psi(x)$ is…',o:['the momentum wave function','the energy','the probability current'],a:0,e:'$p=\\hbar k$.'},
+ {q:'Differentiating $e^{ikx}$ gives…',o:['$ik\\,e^{ikx}$','$k^2e^{ikx}$','$e^{ikx}/k$'],a:0,e:'That is why $\\hat p=-i\\hbar\\,\\partial_x$ has eigenfunctions $e^{ikx}$.'},
+ {q:'The Gibbs overshoot at a jump…',o:['disappears with enough terms','stays at about 9% of the jump','grows with more terms'],a:1,e:'It narrows but doesn\'t shrink.'}]
+});
+</script>
+</body>
+</html>

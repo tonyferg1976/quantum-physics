@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+series:'toolkit',slug:'diffeq',short:'Differential equations',
+lede:'The Schrödinger equation is a differential equation: it links a function to how it curves. Solve it step by step and watch why only certain energies give a sensible answer.',
+sceneLabel:'A wave function integrated across a potential, blowing up unless the energy is just right',
+depthLabels:['The idea','Working with it','In quantum physics'],
+params:{E:1.3,pot:'box'},
+sym:{
+ psi:{tex:'\\psi',c:'#ffd166',name:'solution',tip:()=>'Built step by step from the left wall'},
+ E:{tex:'E',c:'#ff6e5a',name:'trial energy',tip:P=>`E = ${P.E.toFixed(3)}`},
+ V:{tex:'V',c:'#bba8ff',name:'potential',tip:P=>P.pot==='box'?'Infinite square well of width π':'Harmonic well V = x²/2'},
+ k:{tex:'k',c:'#38d9c6',name:'local wavenumber',tip:()=>'Where E > V the solution oscillates with k = √(2(E − V))'}},
+controls:[{k:'E',sym:'E',label:'trial energy',min:.1,max:8,step:.001,fmt:v=>v.toFixed(3)}],
+buttons:[{id:'up',label:'Find next allowed energy',hot:true,on:S=>S.find(1)},{id:'dn',label:'Previous',on:S=>S.find(-1)}],
+modes:{k:'pot',label:'Potential',opts:[['box','Box'],['ho','Harmonic well']]},
+note:'Units with ħ = m = 1. The solver starts at the left with ψ = 0 and a small slope, then steps across using ψ″ = 2(V − E)ψ. Coral regions oscillate (E > V); teal regions grow or decay (E < V).',
+plotH:100,plotLabel:'How badly the solution misses at the right edge, against energy. Zeros are the allowed energies.',
+camera:{az:0,el:.15,r:11,target:[0,1.6,0]},
+sim(T,scene,S){
+ const P=S.P,N=600,ys=1.6;let xs=[],sol=[],X0,X1;
+ const Vf=x=>P.pot==='box'?0:x*x/2;
+ function rng(){if(P.pot==='box'){X0=0;X1=Math.PI;}else{X0=-5.5;X1=5.5;}}
+ function shoot(E){rng();const h=(X1-X0)/N;let y=0,dy=1e-3;const out=[[X0,0]];for(let i=0;i<N;i++){const x=X0+i*h,f=(x,y)=>2*(Vf(x)-E)*y;
+   // RK4 for y'' = f
+   const k1y=dy,k1v=f(x,y),k2y=dy+h/2*k1v,k2v=f(x+h/2,y+h/2*k1y),k3y=dy+h/2*k2v,k3v=f(x+h/2,y+h/2*k2y),k4y=dy+h*k3v,k4v=f(x+h,y+h*k3y);
+   y+=h/6*(k1y+2*k2y+2*k3y+k4y);dy+=h/6*(k1v+2*k2v+2*k3v+k4v);out.push([x+h,y]);}return out;}
+ function miss(E){const s=shoot(E);let m=0;for(const p of s)m=Math.max(m,Math.abs(p[1]));return s[s.length-1][1]/(m||1);}
+ const sc=()=>P.pot==='box'?2.2:.9;
+ const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffd166}));scene.add(line);
+ const tube=new T.Group();scene.add(tube);const vg=new T.Group();scene.add(vg);
+ const eline=QO.rod(T,new T.Vector3(-6,0,0),new T.Vector3(6,0,0),.02,0xff6e5a);scene.add(eline);
+ const axis=QO.rod(T,new T.Vector3(-6,ys,0),new T.Vector3(6,ys,0),.01,0x4a56a8);scene.add(axis);
+ function draw(){sol=shoot(P.E);let mx=0;for(const p of sol)mx=Math.max(mx,Math.abs(p[1]));const s=sc(),amp=1.3/(mx||1),cx=(X0+X1)/2;
+  const pts=sol.map(([x,y])=>new T.Vector3((x-cx)*s,ys+Math.max(-2.5,Math.min(2.5,y*amp)),0));line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints(pts);
+  const disp=g=>{g.children.forEach(c=>{if(c.geometry)c.geometry.dispose();});g.clear();};disp(tube);for(let i=0;i<pts.length-1;i+=1){const x=sol[i][0],c=P.E>Vf(x)?0xff6e5a:0x38d9c6;if(i%3===0)tube.add(QO.rod(T,new T.Vector3(pts[i].x,0,-.6),new T.Vector3(pts[Math.min(pts.length-1,i+3)].x,0,-.6),.04,c,.6));}
+  disp(vg);if(P.pot==='box'){[X0,X1].forEach(x=>{const m=new T.Mesh(new T.BoxGeometry(.12,4,1.6),new T.MeshStandardMaterial({color:0x3a4680,transparent:true,opacity:.7}));m.position.set((x-cx)*s,2,-.3);vg.add(m);});}
+  else{const vp=[];for(let x=X0;x<=X1;x+=.05){const v=Vf(x)*.35;if(v<4.2)vp.push(new T.Vector3(x*s,v,-.9));}for(let i=0;i<vp.length-1;i++)vg.add(QO.rod(T,vp[i],vp[i+1],.03,0xbba8ff));}
+  eline.position.set(0,P.pot==='box'?.05:P.E*.35,-.9);eline.scale.x=1;eline.visible=P.pot==='ho';}
+ S.find=dir=>{let E=P.E+dir*.02,m0=miss(E),step=.01*dir;for(let i=0;i<1200;i++){const E2=E+step;if(E2<.05||E2>8)break;const m1=miss(E2);if(m0*m1<=0){let a=E,b=E2,fa=m0;for(let j=0;j<40;j++){const c=(a+b)/2,fc=miss(c);if(fa*fc<=0)b=c;else{a=c;fa=fc;}}S.set('E',+((a+b)/2).toFixed(3));return;}E=E2;m0=m1;}};
+ const chip=()=>{const m=miss(P.E);S.chip(Math.abs(m)<.02?'The solution meets the boundary: an allowed energy!':`Misses the right-hand boundary by ${(m*100).toFixed(0)}% of its size`);};
+ draw();chip();
+ return {
+  param(){draw();chip();S.dirty();},
+  hl(k){line.material.color.setHex(k==='psi'?0xffffff:0xffd166);},
+  plot(g,W,H){const L=30,Rr=W-14,top=14,base=H-16,mid=(top+base)/2,X=E=>L+E/8*(Rr-L),Y=m=>mid-m*(base-top)/2*.9;
+   QO.line(g,[[L,mid],[Rr,mid]],'#3a4680');for(let E=0;E<=8;E++)QO.txt(g,String(E),X(E),base+8,'#a3aed0','center');QO.txt(g,'E',Rr,mid-10,'#a3aed0','right');
+   const pts=[];for(let E=.05;E<=8;E+=.03)pts.push([X(E),Y(miss(E))]);QO.line(g,pts,'#bba8ff',1.6);
+   const ex=P.pot==='box'?[1,2,3,4].map(n=>n*n/2):[0,1,2,3,4,5,6,7].map(n=>n+.5);ex.forEach(E=>{if(E<=8){g.fillStyle='rgba(255,209,102,.8)';g.beginPath();g.arc(X(E),mid,3.5,0,7);g.fill();}});
+   g.fillStyle='#ff6e5a';g.beginPath();g.arc(X(P.E),Y(miss(P.E)),6,0,7);g.fill();QO.txt(g,'gold dots: exact answers',Rr,top,'#ffd166','right');}};
+},
+live:P=>{const ex=P.pot==='box'?'n²/2 = 0.5, 2, 4.5, 8':'n + ½ = 0.5, 1.5, 2.5, …';return {ex,E:P.E.toFixed(3)};},
+tour:[
+ {s:'Fourth in the toolkit: differential equations. The Schrödinger equation says how sharply psi curves at each point, depending on the energy and the potential there. Let\'s solve it by hand, one small step at a time.',a:S=>{S.set('pot','box');S.set('E',1.3);}},
+ {s:'This is a box. We start at the left wall with psi equal to zero and step across. For our trial energy of 1.3, the solution arrives at the right wall nowhere near zero. That breaks the rule that psi must vanish at the wall.'},
+ {s:'Press Find next allowed energy. The solver hunts for an energy where the solution lands exactly on zero. It finds two. That is the second level of the box, n squared over two.',a:S=>S.find(1)},
+ {s:'Between these special energies, no solution fits. The boundary conditions are what quantise the energy. That\'s the whole story of energy levels.'},
+ {s:'Now a harmonic well. Outside the curve, where the energy is below the potential, the solution grows exponentially unless the energy is exactly right. Try nudging the slider and watch the tail fly off.',a:S=>{S.set('pot','ho');S.set('E',1.4);}},
+ {s:'At one and a half, the tail settles to zero. The miss plot below crosses zero precisely at the allowed energies. Open the maths tab to see why sines and exponentials appear.',a:S=>{S.set('E',1.5);S.ping('maths');}}],
+maths:[String.raw`
+<h3>An equation about curvature</h3>
+<p>The time-independent Schrödinger equation, with $\hbar=m=1$:</p>
+$$\Kpsi''=2(\KV-\KE)\,\Kpsi$$
+<p>Where $\KE>\KV$, $\Kpsi$ curves back towards the axis and oscillates. Where $\KE<\KV$, it curves away and grows or decays exponentially.</p>
+<p>Only some energies let the solution meet the boundary conditions. Exact answers here: <b data-live="ex"></b>.</p>`,
+String.raw`
+<h3>Constant coefficients: try an exponential</h3>
+<p>For $\Kpsi''=-\Kk^2\Kpsi$ (with $\Kk$ constant), guess $\Kpsi=e^{rx}$. Then $r^2=-\Kk^2$, so $r=\pm i\Kk$:</p>
+$$\Kpsi=Ae^{i\Kk x}+Be^{-i\Kk x}=C\sin\Kk x+D\cos\Kk x$$
+<p>For $\Kpsi''=+\kappa^2\Kpsi$, $r=\pm\kappa$ and the solutions are $e^{\kappa x}$ and $e^{-\kappa x}$.</p>
+<h3>Boundary conditions quantise</h3>
+<p>A second-order equation has two free constants. Two conditions (one at each wall, or decay at both infinities) pin them down, and that is only possible at special values of $\KE$. Those are the eigenvalues.</p>`,
+String.raw`
+<h3>Separation of variables</h3>
+<p>The full equation $i\hbar\partial_t\Psi=\hat H\Psi$ involves two variables. Try $\Psi(x,t)=\Kpsi(x)\,T(t)$ and divide by $\Kpsi T$:</p>
+$$i\hbar\frac{T'}{T}=\frac{\hat H\Kpsi}{\Kpsi}=\KE$$
+<p>The left side depends only on $t$ and the right only on $x$, so both equal a constant $\KE$. That gives $T=e^{-i\KE t/\hbar}$ and the eigenvalue equation $\hat H\Kpsi=\KE\Kpsi$.</p>
+<h3>The shooting method</h3>
+<p>This page uses fourth-order Runge–Kutta to step $\Kpsi$ and $\Kpsi'$ across the well, then bisects on $\KE$ until the far boundary is met. It is how many textbook eigenvalues are found numerically. The Numerov method is a faster alternative designed for exactly this form, $\Kpsi''=f(x)\Kpsi$.</p>
+<h3>Linearity</h3>
+<p>If $\psi_1$ and $\psi_2$ solve the time-dependent equation, so does $a\psi_1+b\psi_2$. That is the mathematical root of superposition.</p>`],
+deriveTitle:'Solve the oscillating case',
+derive:[
+ {t:String.raw`Inside a box, $\KV=0$ and $\KE>0$. Write $\Kk^2=2\KE$:`,m:String.raw`\Kpsi''=-\Kk^2\Kpsi`},
+ {t:String.raw`Guess an exponential, $\Kpsi=e^{rx}$. Each derivative brings down a factor of $r$:`,m:String.raw`r^2e^{rx}=-\Kk^2e^{rx}`},
+ {t:'Your turn. What values of $r$ work?',q:{o:['$r=\\pm ik$','$r=\\pm k$','$r=k^2$'],a:0,ok:'Right: $r^2=-k^2$ needs an imaginary $r$.',no:'Not quite. You need $r^2=-k^2$, which has no real solution.'}},
+ {t:String.raw`Euler's formula turns $e^{\pm i\Kk x}$ into sines and cosines. Combine them into a real solution:`,m:String.raw`\Kpsi=C\sin\Kk x+D\cos\Kk x`},
+ {t:String.raw`$\Kpsi(0)=0$ forces $D=0$, and $\Kpsi(\pi)=0$ forces $\Kk$ to be a whole number. With $\Kk^2=2\KE$:`,m:String.raw`\KE=\frac{n^2}{2},\qquad n=1,2,3,\dots`}],
+myths:[
+ ['"Any energy gives a solution, just a different shape"','Any energy gives a solution of the equation, but only special energies also satisfy the boundary conditions. The rest blow up or fail to vanish at the walls, and aren\'t allowed states.'],
+ ['"Exponential solutions are unphysical"','Decaying exponentials are essential: they describe tunnelling into barriers and the tails of bound states. Only growing ones that blow up at infinity are ruled out.'],
+ ['"Numerical solutions are approximate, so less trustworthy"','With small enough steps numerical answers agree with exact ones to many decimal places. Most real quantum problems have no exact solution at all.']],
+quiz:[
+ {q:'Where $E>V$, the solution of $\\psi\'\'=2(V-E)\\psi$…',o:['oscillates','grows exponentially','is zero'],a:0,e:'The curvature pulls it back towards the axis.'},
+ {q:'Where $E<V$, the solution…',o:['oscillates faster','grows or decays exponentially','must be negative'],a:1,e:'The curvature pushes it away from the axis.'},
+ {q:'What makes the energies discrete?',o:['The boundary conditions','Rounding errors','The size of $\\hbar$ alone'],a:0,e:'Only special energies satisfy conditions at both ends.'},
+ {q:'Separating $\\Psi(x,t)=\\psi(x)T(t)$ gives $T(t)=$…',o:['$e^{-iEt/\\hbar}$','$\\sin(Et)$','$t^2$'],a:0,e:'Each stationary state just rotates in phase.'},
+ {q:'The solutions of $\\psi\'\'=-k^2\\psi$ are…',o:['$\\sin kx$ and $\\cos kx$','$e^{kx}$ and $e^{-kx}$','$x^2$ and $x$'],a:0,e:'Equivalently $e^{\\pm ikx}$.'}]
+});
+</script>
+</body>
+</html>
