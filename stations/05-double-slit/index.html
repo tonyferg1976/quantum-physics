@@ -48,6 +48,7 @@ button{font:inherit;color:inherit}
 .chip{background:rgba(8,11,28,.8);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}
 .hint{position:absolute;right:12px;bottom:84px;font-size:13px;color:var(--mute)}
 .histlab{position:absolute;left:12px;bottom:58px;font-size:13px;color:var(--mute)}
+#glfail[hidden]{display:none}
 #glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
 .ctrl{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -71,8 +72,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .k-l{color:var(--coral)}.k-d{color:var(--teal)}.k-a{color:var(--lilac)}.k-th{color:var(--sun)}.k-L{color:var(--ice)}.k-w{color:#ff9bd2}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
-.tab{flex:1 0 auto;min-height:48px;padding:0 16px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-weight:600;border-bottom:3px solid transparent}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-height:48px;padding:0 12px;font-size:15px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-weight:600;border-bottom:3px solid transparent}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--coral)}
 .tab.ping{color:var(--sun)}
 .pane{padding:18px 20px 24px}
@@ -92,7 +94,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 @keyframes float{50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.float,.speaking .mouth{animation:none}}
 math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math;font-size:20px}
-math[display=block]{margin:12px 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
+math[display=block]{margin:12px 0;padding:4px 0}
 .eq{background:#0b1030;border:1px solid var(--line);border-radius:12px;padding:6px 14px;overflow-x:auto}
 [data-h]{cursor:pointer}
 math .k-l,math .k-d,math .k-a,math .k-th,math .k-L{font-weight:700}
@@ -245,7 +247,7 @@ math .k-l,math .k-d,math .k-a,math .k-th,math .k-L{font-weight:700}
 
       <div data-level="1" hidden>
         <h3>The full intensity pattern</h3>
-        <div class="eq"><math display="block"><mi>I</mi><mo>(</mo><mi class="k-th" data-h="th">θ</mi><mo>)</mo><mo>=</mo><msub><mi>I</mi><mn>0</mn></msub><msup><mi>cos</mi><mn>2</mn></msup><mo>&#x2061;</mo><mrow><mo>(</mo><mfrac><mrow><mi>π</mi><mi class="k-d" data-h="d">d</mi><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac><mo>)</mo></mrow><msup><mrow><mo>(</mo><mfrac><mrow><mi>sin</mi><mo>&#x2061;</mo><mi>β</mi></mrow><mi>β</mi></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>,</mo><mspace width="1em"/><mi>β</mi><mo>=</mo><mfrac><mrow><mi>π</mi><mi class="k-a" data-h="a">a</mi><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac></math></div>
+        <div class="eq"><math display="block"><mi>I</mi><mo stretchy="false">(</mo><mi class="k-th" data-h="th">θ</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>I</mi><mn>0</mn></msub><msup><mi>cos</mi><mn>2</mn></msup><mo>&#x2061;</mo><mrow><mo>(</mo><mfrac><mrow><mi>π</mi><mi class="k-d" data-h="d">d</mi><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac><mo>)</mo></mrow><msup><mrow><mo>(</mo><mfrac><mrow><mi>sin</mi><mo>&#x2061;</mo><mi>β</mi></mrow><mi>β</mi></mfrac><mo>)</mo></mrow><mn>2</mn></msup></math><math display="block"><mi>β</mi><mo>=</mo><mfrac><mrow><mi>π</mi><mi class="k-a" data-h="a">a</mi><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac></math></div>
         <p>The cos² term is two-slit interference and sets the fringes. The (sin β / β)² term is each slit's own diffraction and sets the slowly fading envelope. The white curve on the screen readout is exactly this formula.</p>
         <h3>Derive it yourself</h3>
         <ol class="steps" id="steps"></ol>
@@ -256,7 +258,7 @@ math .k-l,math .k-d,math .k-a,math .k-th,math .k-L{font-weight:700}
       <div data-level="2" hidden>
         <h3>The pattern is a Fourier transform</h3>
         <p>In the far field (Fraunhofer regime) the amplitude at angle <math><mi class="k-th" data-h="th">θ</mi></math> is the Fourier transform of the aperture function <math><mi>T</mi><mo>(</mo><mi>x</mi><mo>)</mo></math>:</p>
-        <div class="eq"><math display="block"><mi>ψ</mi><mo>(</mo><mi>q</mi><mo>)</mo><mo>∝</mo><msubsup><mo>∫</mo><mrow><mo>−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><mi>T</mi><mo>(</mo><mi>x</mi><mo>)</mo><mspace width=".15em"/><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><mi>q</mi><mi>x</mi></mrow></msup><mspace width=".15em"/><mi>d</mi><mi>x</mi><mo>,</mo><mspace width="1em"/><mi>q</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></math></div>
+        <div class="eq"><math display="block"><mi>ψ</mi><mo stretchy="false">(</mo><mi>q</mi><mo stretchy="false">)</mo><mo>∝</mo><msubsup><mo>∫</mo><mrow><mo>−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><mi>T</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mspace width=".15em"/><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><mi>q</mi><mi>x</mi></mrow></msup><mspace width=".15em"/><mi>d</mi><mi>x</mi><mo>,</mo><mspace width="1em"/><mi>q</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><mi class="k-l" data-h="l">λ</mi></mfrac><mi>sin</mi><mo>&#x2061;</mo><mi class="k-th" data-h="th">θ</mi></math></div>
         <p>Two slits of width <math><mi class="k-a" data-h="a">a</mi></math> centred at <math><mo>±</mo><mi class="k-d" data-h="d">d</mi><mo>/</mo><mn>2</mn></math> are one rectangle convolved with two delta functions. By the convolution and shift theorems:</p>
         <div class="eq"><math display="block"><mi>ψ</mi><mo>(</mo><mi>q</mi><mo>)</mo><mo>∝</mo><munder><munder><mrow><mi class="k-a" data-h="a">a</mi><mspace width=".1em"/><mi>sinc</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mfrac><mrow><mi>q</mi><mi class="k-a" data-h="a">a</mi></mrow><mn>2</mn></mfrac><mo>)</mo></mrow></mrow><mo>⏟</mo></munder><mtext>one slit</mtext></munder><mo>·</mo><munder><munder><mrow><mn>2</mn><mi>cos</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mfrac><mrow><mi>q</mi><mi class="k-d" data-h="d">d</mi></mrow><mn>2</mn></mfrac><mo>)</mo></mrow></mrow><mo>⏟</mo></munder><mtext>two sources</mtext></munder></math></div>
         <p>Narrow features in <math><mi>x</mi></math> make broad features in <math><mi>q</mi></math>. Shrink <math><mi class="k-a" data-h="a">a</mi></math> and the envelope widens; that trade-off returns as the uncertainty principle in Station 9.</p>
@@ -264,7 +266,7 @@ math .k-l,math .k-d,math .k-a,math .k-th,math .k-L{font-weight:700}
         <p>A detector at the slits becomes entangled with the electron:</p>
         <div class="eq"><math display="block"><mo>|</mo><mi mathvariant="normal">Ψ</mi><mo>⟩</mo><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>(</mo><mo>|</mo><msub><mi>ψ</mi><mn>1</mn></msub><mo>⟩</mo><mo>|</mo><msub><mi>D</mi><mn>1</mn></msub><mo>⟩</mo><mo>+</mo><mo>|</mo><msub><mi>ψ</mi><mn>2</mn></msub><mo>⟩</mo><mo>|</mo><msub><mi>D</mi><mn>2</mn></msub><mo>⟩</mo><mo>)</mo></mrow></math></div>
         <p>Tracing out the detector leaves the probability on the screen as</p>
-        <div class="eq"><math display="block"><mi>P</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>|</mo><msub><mi>ψ</mi><mn>1</mn></msub><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>|</mo><msub><mi>ψ</mi><mn>2</mn></msub><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mi>Re</mi><mo>[</mo><msubsup><mi>ψ</mi><mn>1</mn><mo>*</mo></msubsup><msub><mi>ψ</mi><mn>2</mn></msub><mo>⟨</mo><msub><mi>D</mi><mn>1</mn></msub><mo>|</mo><msub><mi>D</mi><mn>2</mn></msub><mo>⟩</mo><mo>]</mo></math></div>
+        <div class="eq"><math display="block"><mi>P</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>|</mo><msub><mi>ψ</mi><mn>1</mn></msub><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>|</mo><msub><mi>ψ</mi><mn>2</mn></msub><mo>|</mo></mrow><mn>2</mn></msup><mo>+</mo><mi>Re</mi><mo>[</mo><msubsup><mi>ψ</mi><mn>1</mn><mo>*</mo></msubsup><msub><mi>ψ</mi><mn>2</mn></msub><mo>⟨</mo><msub><mi>D</mi><mn>1</mn></msub><mo>|</mo><msub><mi>D</mi><mn>2</mn></msub><mo>⟩</mo><mo>]</mo></math></div>
         <p>The interference term is weighted by the overlap of the detector states, so the fringe visibility is <math><mi>V</mi><mo>=</mo><mo>|</mo><mo>⟨</mo><msub><mi>D</mi><mn>1</mn></msub><mo>|</mo><msub><mi>D</mi><mn>2</mn></msub><mo>⟩</mo><mo>|</mo></math>. The detector slider sets this overlap.</p>
         <div class="live">Your detector setting: <b id="lvV"></b>. Fully distinguishable states (V = 0) give no fringes at all, with no need to knock the electron about.</div>
       </div>
@@ -327,7 +329,7 @@ function initThree(){
  const R=new T.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setClearColor(0x070a18,1);
  const sc=new T.Scene();sc.fog=new T.Fog(0x070a18,20,42);
  const cam=new T.PerspectiveCamera(42,1,.1,100);const tgt=new T.Vector3(1.2,.5,0);
- const home={az:-2.62,el:.5,r:13.5};let view={...home};
+ const home={az:-.34,el:.62,r:13};let view={...home};
  function place(){cam.position.set(tgt.x+view.r*Math.cos(view.el)*Math.sin(view.az),tgt.y+view.r*Math.sin(view.el),tgt.z+view.r*Math.cos(view.el)*Math.cos(view.az));cam.lookAt(tgt);}
  sc.add(new T.AmbientLight(0x8a96d0,.6));const dl=new T.DirectionalLight(0xffffff,.8);dl.position.set(4,10,-6);sc.add(dl);
  const grid=new T.GridHelper(30,30,0x1e2858,0x131a3c);grid.position.y=-.03;sc.add(grid);
@@ -371,10 +373,10 @@ function initThree(){
  function clearHits(){hg.setDrawRange(0,0);}
  // camera drag
  let drag=null;cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,az:view.az,el:view.el,t:e.pointerType};});
- addEventListener('pointermove',e=>{if(!drag)return;view.az=Math.max(-3.1,Math.min(-.35,drag.az-(e.clientX-drag.x)*.006));if(drag.t==='mouse')view.el=Math.max(.12,Math.min(1.3,drag.el+(e.clientY-drag.y)*.005));place();});
+ addEventListener('pointermove',e=>{if(!drag)return;view.az=Math.max(-1.5,Math.min(.55,drag.az-(e.clientX-drag.x)*.006));if(drag.t==='mouse')view.el=Math.max(.12,Math.min(1.3,drag.el+(e.clientY-drag.y)*.005));place();});
  addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
  cv.addEventListener('dblclick',()=>{view={...home};place();});
- function size(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1?64:w/h<1.4?52:42;view.r=w/h<1?15.5:13.5;cam.updateProjectionMatrix();place();}
+ function size(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1?64:w/h<1.4?52:42;view.r=w/h<1?16:13;cam.updateProjectionMatrix();place();}
  new ResizeObserver(size).observe(box);size();
  // wave update
  const base=[.045,.06,.16],cr=[1,.43,.35],tl=[.22,.85,.78];
@@ -386,7 +388,7 @@ function initThree(){
     re=r1+r2;im=i1+i2;const coh=re*re+im*im,inc=r1*r1+i1*i1+r2*r2+i2*i2;amp2=V*coh+(1-V)*inc;}
    let y=0,c0=base[0],c1=base[1],c2=base[2];
    if(mode==='particles'){const v=Math.min(1,amp2*.9);y=0;c0+=cr[0]*v*.9;c1+=cr[1]*v*.9+v*v*.25;c2+=cr[2]*v*.9+v*v*.2;}
-   else{y=re*.38;const p=Math.max(re,0)*G,q=Math.max(-re,0)*G*.75;c0+=cr[0]*p+tl[0]*q;c1+=cr[1]*p+tl[1]*q;c2+=cr[2]*p+tl[2]*q;}
+   else{y=re*.2;const p=Math.max(re,0)*G,q=Math.max(-re,0)*G*.75;c0+=cr[0]*p+tl[0]*q;c1+=cr[1]*p+tl[1]*q;c2+=cr[2]*p+tl[2]*q;}
    pos.setY(i,y);col[i*3]=c0;col[i*3+1]=c1;col[i*3+2]=c2;}
   pos.needsUpdate=true;g.attributes.color.needsUpdate=true;}
  return {R,sc,cam,rebuild,addHit,clearHits,updateWave,flash,shot,glow,helpers,getPillar:()=>pillar,pmat,T};
