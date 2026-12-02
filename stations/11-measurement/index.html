@@ -35,7 +35,7 @@ note:'The weights are normalised automatically. "Energy × 300" prepares 300 fre
 plotH:104,plotLabel:'Energy results from fresh copies (bars) against |cₙ|² (lines)',
 camera:{az:.3,el:.3,r:12,target:[0,1.7,-.6]},
 sim(T,scene,S){
- const P=S.P,N=300,W=8,NM=48,xs=[],re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N),om=.55;for(let i=0;i<N;i++)xs.push(-W/2+W*i/(N-1));
+ const P=S.P,N=300,W=8,NM=24,xs=[],re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N),om=.55;for(let i=0;i<N;i++)xs.push(-W/2+W*i/(N-1));
  const basis=[];for(let n=1;n<=NM;n++){const b=new Float64Array(N);for(let i=0;i<N;i++)b[i]=Math.sqrt(2/W)*Math.sin(n*Math.PI*(xs[i]+W/2)/W);basis.push(b);}
  const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2,.45);scene.add(fill);
  const wallM=new T.MeshStandardMaterial({color:0x3a4680,metalness:.5,roughness:.4});[-1,1].forEach(s=>{const m=new T.Mesh(new T.BoxGeometry(.3,4.4,5),wallM);m.position.set(s*(W/2+.15),2.2,-.5);scene.add(m);});
@@ -51,7 +51,7 @@ sim(T,scene,S){
  function probs(){const p=[];let s=0;for(let n=0;n<NM;n++){const v=cr[n]*cr[n]+ci[n]*ci[n];p.push(v);s+=v;}return p.map(v=>v/s);}
  S.mE=()=>{const p=probs();let u=Math.random(),n=0;while(n<NM-1&&u>p[n]){u-=p[n];n++;}// evolve phases don't change |c|²
   eig(n+1);state='E'+(n+1);fl=1;flash.position.set(0,3.6,0);chip();};
- S.mX=()=>{draw();const dx=W/(N-1);let s=0;for(let i=0;i<N;i++)s+=rho[i];let u=Math.random()*s,i=0;while(i<N-1&&u>rho[i]){u-=rho[i];i++;}const x0=xs[i],sg=.18;
+ S.mX=()=>{draw();const dx=W/(N-1);let s=0;for(let i=0;i<N;i++)s+=rho[i];let u=Math.random()*s,i=0;while(i<N-1&&u>rho[i]){u-=rho[i];i++;}const x0=xs[i],sg=.3;
   for(let n=0;n<NM;n++){let v=0;for(let j=0;j<N;j++){const g=Math.exp(-((xs[j]-x0)**2)/(4*sg*sg));v+=basis[n][j]*g*dx;}cr[n]=v;ci[n]=0;}
   const nn=Math.sqrt(cr.reduce((a,v)=>a+v*v,0));for(let n=0;n<NM;n++)cr[n]/=nn;t=0;state='position';beam.position.x=x0;beam.material.opacity=.8;fl=1;flash.position.set(x0,2,0);chip();};
  S.prep=()=>{prep();};
@@ -61,7 +61,7 @@ sim(T,scene,S){
  return {
   param(){prep();counts.fill(0);S.dirty();},
   hl(k){fill.material.opacity=k==='Psi'?.7:.45;},
-  update(dt){t+=S.reduce?0:dt;draw();if(fl>0){fl=Math.max(0,fl-dt*1.2);flash.material.opacity=fl;beam.material.opacity=fl*.8;}},
+  update(dt){t+=S.reduce?0:dt*(state==='position'?.12:1);draw();if(fl>0){fl=Math.max(0,fl-dt*1.2);flash.material.opacity=fl;beam.material.opacity=fl*.8;}},
   plot(g,W2,H){const top=16,base=H-20,p=w().map(v=>v*v),tot=counts.reduce((a,b)=>a+b,0),cw=Math.min(90,(W2-80)/4),gap=cw*.5,x0=(W2-(3*cw+2*gap))/2;
    for(let k=0;k<3;k++){const x=x0+k*(cw+gap),fr=tot?counts[k]/tot:0;g.fillStyle='rgba(56,217,198,.6)';g.fillRect(x,base-fr*(base-top),cw,fr*(base-top));
     QO.line(g,[[x-5,base-p[k]*(base-top)],[x+cw+5,base-p[k]*(base-top)]],'#ffd166',2);QO.txt(g,`n=${k+1}: ${tot?counts[k]:'–'}`,x+cw/2,base+11,'#eaf0ff','center');}
@@ -89,7 +89,7 @@ $$c_{\Kn}=\langle\psi_{\Kn}|\KPsi\rangle=\int\psi_{\Kn}^*(\Kx)\,\KPsi(\Kx)\,d\Kx
 <h3>Collapse</h3>
 <p>For any observable $\hat A$ with eigenstates $|a\rangle$:</p>
 $$P(a)=|\langle a|\KPsi\rangle|^2,\qquad |\KPsi\rangle\ \xrightarrow{\ \text{result } a\ }\ |a\rangle$$
-<p>A position measurement projects onto a narrow spike at $\Kx_0$. Its energy amplitudes $c_{\Kn}=\int\psi_{\Kn}(\Kx)g(\Kx-\Kx_0)\,d\Kx$ are spread over dozens of levels, so it evolves quickly. The simulation uses 48 levels.</p>`,
+<p>A position measurement projects onto a narrow spike at $\Kx_0$. Its energy amplitudes $c_{\Kn}=\int\psi_{\Kn}(\Kx)g(\Kx-\Kx_0)\,d\Kx$ are spread over dozens of levels, so it evolves quickly. The simulation uses 24 levels.</p>`,
 String.raw`
 <h3>Projectors and the Lüders rule</h3>
 <p>With projector $\hat\Pi_a=|a\rangle\langle a|$, a density matrix updates as</p>

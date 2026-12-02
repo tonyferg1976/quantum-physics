@@ -33,7 +33,7 @@ buttons:[{id:'g',label:'Ground state',on:S=>{S.set('mode','eigen');S.set('n',0);
 modes:{k:'mode',label:'State',opts:[['eigen','Energy level'],['coherent','Coherent state']]},
 note:'Units with ħ = m = ω = 1. Each level\'s wave function is drawn on its own rung. A coherent state is a blend of many levels that swings like a classical pendulum.',
 plotH:110,plotLabel:'|ψ|² (gold) against where a classical spring spends its time (white)',
-camera:{az:.15,el:.25,r:13.5,target:[0,3.2,-1]},
+camera:{az:.15,el:.22,r:16.5,target:[0,3.6,-1]},
 sim(T,scene,S){
  const P=S.P,N=361,X0=-6,X1=6,sc=.9,ys=.55,NM=40,xs=[],sx=[];for(let i=0;i<N;i++){xs.push(X0+(X1-X0)*i/(N-1));sx.push(xs[i]*sc);}
  // eigenfunctions by recurrence
@@ -65,7 +65,7 @@ sim(T,scene,S){
    const sc2=(base-top)/Math.max(mx,.12);g.beginPath();g.moveTo(X(X0),base);for(let i=0;i<N;i++)g.lineTo(X(xs[i]),base-rho[i]*sc2);g.lineTo(X(X1),base);g.fillStyle='rgba(255,209,102,.3)';g.fill();
    QO.line(g,xs.map((x,i)=>[X(x),base-rho[i]*sc2]),'#ffd166',1.6);
    const E=P.mode==='eigen'?P.n+.5:P.al*P.al+.5,A=Math.sqrt(2*E);if(P.mode==='eigen'){const pts=[];for(let i=0;i<N;i++){const x=xs[i];if(Math.abs(x)<A*.995)pts.push([X(x),base-Math.min(base-top,1/(Math.PI*Math.sqrt(A*A-x*x))*sc2)]);}QO.line(g,pts,'rgba(255,255,255,.85)',1.4,[4,3]);}
-   QO.line(g,[[X(-A),top],[X(-A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.line(g,[[X(A),top],[X(A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.txt(g,'turning points',X(A)+4,top+4,'#bba8ff');}};
+   QO.line(g,[[X(-A),top],[X(-A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.line(g,[[X(A),top],[X(A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.txt(g,'turning points',X(A)-4,top+4,'#bba8ff','right');}};
 },
 live:P=>({E:(P.n+.5).toFixed(1)+' ħω',z:'0.5 ħω',ce:(P.al*P.al+.5).toFixed(2)+' ħω',dn:P.al.toFixed(2)}),
 tour:[

@@ -57,7 +57,7 @@ sim(T,scene,S){
   plot(g,W,H){const top=16,base=H-20,p=pPlus(),tot=counts[0]+counts[1],cw=Math.min(140,(W-60)/2.6),x0=W/2-cw-20,x1=W/2+20;
    [[x0,counts[0],p,LB[P.basis][0]],[x1,counts[1],1-p,LB[P.basis][1]]].forEach(([x,c,pr,lab])=>{const fr=tot?c/tot:0;g.fillStyle='rgba(255,155,210,.65)';g.fillRect(x,base-fr*(base-top),cw,fr*(base-top));
     QO.line(g,[[x-6,base-pr*(base-top)],[x+cw+6,base-pr*(base-top)]],'#eaf0ff',2);QO.txt(g,`${lab}: ${tot?c:'–'}  (predicted ${(pr*100).toFixed(1)}%)`,x+cw/2,base+11,'#eaf0ff','center');});
-   QO.line(g,[[x0-20,base],[x1+cw+20,base]],'#3a4680');QO.txt(g,tot?`${tot} measurements`:'Press Measure',12,top,'#a3aed0');}};
+   QO.line(g,[[x0-20,base],[x1+cw+20,base]],'#3a4680');QO.txt(g,tot?`${tot} measurements`:'Press Measure',W-12,top,'#a3aed0','right');}};
 },
 live:P=>{const a=Math.cos(P.th/2),b=Math.sin(P.th/2);return {a:a.toFixed(3),b:b.toFixed(3),p0:(a*a*100).toFixed(1)+'%',p1:(b*b*100).toFixed(1)+'%',px:((1+Math.sin(P.th)*Math.cos(P.ph))/2*100).toFixed(1)+'%'};},
 tour:[
