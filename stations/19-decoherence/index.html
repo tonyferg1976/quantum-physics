@@ -31,23 +31,23 @@ controls:[
  {k:'w',label:'Precession rate ω',color:'#eaf0ff',min:0,max:2,step:.01,fmt:v=>v.toFixed(2)+' rad/s'}],
 buttons:[{id:'re',label:'Prepare |+⟩ again',hot:true,on:S=>S.prep()},{id:'run',label:'Pause',on:S=>S.toggle()}],
 modes:{k:'show',label:'Show',opts:[['both','Copies and average'],['avg','Average only']]},
-note:'Each faint arrow is one copy of the qubit feeling its own random environment. The gold arrow is their average: the density matrix. Its length is how much quantum coherence survives.',
+note:'Each faint arrow is one copy of the qubit (48 of 400 simulated copies are drawn) feeling its own random environment. The gold arrow is their average: the density matrix. Its length is how much quantum coherence survives.',
 plotH:110,plotLabel:'Coherence |ρ₀₁| (gold) and excited population ρ₁₁ (lilac) over time',
 camera:{az:.6,el:.35,r:10.5,target:[0,0,0],grid:false},
 sim(T,scene,S){
- const P=S.P,B=QO.bloch(T,3);scene.add(B);const V=B.V,M=48,tr=[];
- for(let i=0;i<M;i++){const a=QO.arrow(T,0x9bf0e4,.025);a.mat.opacity=.35;scene.add(a);tr.push({a,ph:0});}
+ const P=S.P,B=QO.bloch(T,3);scene.add(B);const V=B.V,M=400,tr=[];
+ for(let i=0;i<M;i++){let a=null;if(i<48){a=QO.arrow(T,0x9bf0e4,.025);a.mat.opacity=.35;scene.add(a);}tr.push({a,ph:0});}
  let t=0,run=true,z=0,hist=[],acc=0;
  function prep(){t=0;z=0;tr.forEach(q=>q.ph=0);hist=[];S.dirty();}
  S.prep=prep;S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};
  prep();
  const chip=c=>S.chip(`t = ${t.toFixed(1)} s: coherence ${(c*100).toFixed(0)}% of its starting value`);
  return {
-  param(k){if(k==='show')tr.forEach(q=>q.a.visible=P.show==='both');},
+  param(k){if(k==='show')tr.forEach(q=>{if(q.a)q.a.visible=P.show==='both';});},
   update(dt){if(!run)return;t+=dt;const s=Math.sqrt(2*P.g*dt),dz=Math.exp(-P.G1*dt);
    // amplitude damping towards |0> (north): z -> 1-(1-z)e^{-G1 dt}; transverse shrinks by e^{-G1 dt/2}
    z=1-(1-z)*dz;const perp=Math.exp(-P.G1*t/2);
-   let mx=0,my=0;tr.forEach(q=>{q.ph+=P.w*dt+s*QO.gauss();const x=perp*Math.cos(q.ph),y=perp*Math.sin(q.ph);mx+=x;my+=y;q.a.set(V(x,y,z).multiplyScalar(3));});
+   let mx=0,my=0;tr.forEach(q=>{q.ph+=P.w*dt+s*QO.gauss();const x=perp*Math.cos(q.ph),y=perp*Math.sin(q.ph);mx+=x;my+=y;if(q.a)q.a.set(V(x,y,z).multiplyScalar(3));});
    mx/=M;my/=M;B.set(mx,my,z);const c=Math.hypot(mx,my);acc+=dt;if(acc>.05){acc=0;hist.push([t,c/2,(1-z)/2]);if(hist.length>600)hist.shift();S.dirty();chip(c);}},
   plot(g,W,H){const L=40,Rr=W-14,top=14,base=H-18,tm=Math.max(8,t),X=x=>L+x/tm*(Rr-L),Y=v=>base-v/.5*(base-top);
    QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.txt(g,'½',L-6,Y(.5),'#a3aed0','right');QO.txt(g,'0',L-6,base,'#a3aed0','right');QO.txt(g,'time (s) →',Rr,base+10,'#a3aed0','right');

@@ -33,7 +33,7 @@ buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'fast',label:'Se
 modes:{k:'model',label:'Prediction',opts:[['quantum','Quantum'],['classical','Classical']]},
 note:'Silver has one unpaired electron, so the whole atom behaves like a single spin-½ magnet. The real 1922 experiment by Otto Stern and Walther Gerlach saw exactly two marks.',
 plotH:100,plotLabel:'Hits along the last magnet\'s axis',
-camera:{az:.62,el:.3,r:16,target:[0,.6,0]},
+camera:{az:.42,el:.28,r:19,target:[.5,.4,0]},
 sim(T,scene,S){
  const P=S.P,sp=7,NB=40,bins=new Array(NB).fill(0);let run=true,burst=0,acc=0,nh=0;
  const oven=new T.Mesh(new T.CylinderGeometry(.6,.6,1.4,24),new T.MeshStandardMaterial({color:0x5a4a3a,metalness:.4,roughness:.5,emissive:0x301008}));oven.rotation.z=Math.PI/2;oven.position.set(-10,0,0);scene.add(oven);
@@ -58,8 +58,8 @@ sim(T,scene,S){
   else{const u=Math.random()*2-1,ph=Math.random()*2*Math.PI,s=Math.sqrt(1-u*u);a.m3=[s*Math.cos(ph),s*Math.sin(ph),u];a.s1=u;a.s2=a.m3[2]*Math.cos(ang())+a.m3[1]*Math.sin(ang());}}
  function posOf(a){let y=a.y0+defl(a.x,-5,-2,A)*a.s1,z=a.z0;if(two()){const d2=defl(a.x,2,5,A)*a.s2;y+=d2*Math.cos(ang());z+=d2*Math.sin(ang());}return [y,z];}
  function land(a){const [y,z]=posOf(a);if(nh<MAXH){hp[nh*3]=9.53;hp[nh*3+1]=y;hp[nh*3+2]=z;nh++;hg.setDrawRange(0,nh);hg.attributes.position.needsUpdate=true;}
-  const c=two()?(y-yb(9.5))*Math.cos(ang())+z*Math.sin(ang()):y;const b=Math.floor((c+2)/4*NB);if(b>=0&&b<NB)bins[b]++;S.dirty();}
- S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.burst=n=>{burst+=n;};S.clear=()=>{nh=0;hg.setDrawRange(0,0);bins.fill(0);S.dirty();};
+  const c=two()?(y-yb(9.5))*Math.cos(ang())+z*Math.sin(ang()):y;const b=Math.floor((c+2)/4*NB);if(b>=0&&b<NB)bins[b]++;S.dirty();S.chip(`${nh} atoms detected on the screen`);}
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.burst=n=>{burst+=n;};S.clear=()=>{nh=0;hg.setDrawRange(0,0);bins.fill(0);S.dirty();S.chip('Screen cleared');};
  layout();
  return {
   param(){layout();S.clear();},

@@ -60,7 +60,7 @@ sim(T,scene,S){
   plot(gx,W,H){const L=16,Rr=W-14,top=16,base=H-18,X=r=>L+r/Rm*(Rr-L);let vm=0;const vs=[];for(let i=0;i<=300;i++){const r=Rm*i/300,v=r*r*Rnl(o[0],o[1],r)**2;vs.push([r,v]);vm=Math.max(vm,v);}
    gx.beginPath();gx.moveTo(L,base);vs.forEach(([r,v])=>gx.lineTo(X(r),base-v/vm*(base-top)));gx.lineTo(Rr,base);gx.fillStyle='rgba(255,110,90,.22)';gx.fill();QO.line(gx,vs.map(([r,v])=>[X(r),base-v/vm*(base-top)]),'#ff6e5a',2);
    QO.line(gx,[[L,base],[Rr,base]],'#3a4680');for(let r=0;r<=Rm;r+=Rm>10?5:1)QO.txt(gx,String(r),X(r),base+10,'#a3aed0','center');QO.txt(gx,'r / a₀',Rr,base-8,'#a3aed0','right');
-   const rp=rPeak(),ra=(3*o[0]*o[0]-o[1]*(o[1]+1))/2;QO.line(gx,[[X(ra),top],[X(ra),base]],'#ffd166',1.2,[3,3]);QO.txt(gx,`⟨r⟩ = ${ra.toFixed(1)} a₀`,Math.min(X(ra)+5,Rr-80),top+2,'#ffd166');QO.txt(gx,`peak ${rp.toFixed(1)} a₀`,Math.min(X(rp)+5,Rr-70),top+16,'#ff6e5a');}};
+   const rp=rPeak(),ra=(3*o[0]*o[0]-o[1]*(o[1]+1))/2;QO.line(gx,[[X(ra),top],[X(ra),base]],'#ffd166',1.2,[3,3]);QO.txt(gx,`⟨r⟩ = ${ra.toFixed(1)} a₀`,Math.min(X(ra)+5,Rr-80),top+2,'#ffd166');QO.txt(gx,`peak ${rp.toFixed(1)} a₀`,Math.min(X(rp)+5,Rr-70),top+30,'#ff6e5a');}};
 },
 live:P=>{const o=ORB[P.orb];return {E:(-13.6/o[0]**2).toFixed(2)+' eV',rn:String(o[0]-o[1]-1),an:String(o[1]),r:((3*o[0]*o[0]-o[1]*(o[1]+1))/2).toFixed(1)+' a₀',deg:String(o[0]*o[0])};},
 tour:[

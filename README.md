@@ -1,20 +1,37 @@
 # Quantum Observatory
 
-An interactive 3D journey through 20 core concepts of quantum physics, built for university students. Each station pairs a live simulation with a narrated tour from Professor Phi, maths at three depths (intuitive, undergraduate, advanced), a misconceptions section and a checkpoint quiz.
+An interactive 3D journey through 20 core concepts of quantum physics, built for university students. Each station pairs a live simulation with a narrated tour from Professor Phi, the maths at three depths (intuitive, undergraduate, advanced) with a guided derivation, common misconceptions and a checkpoint quiz. Hover any coloured symbol in an equation and the matching part of the 3D scene lights up.
 
-## Stations
+**Live site:** https://tonyferg1976.github.io/quantum-physics/
 
-| # | Station | Status |
-|---|---------|--------|
-| 5 | [The double-slit experiment](stations/05-double-slit/) | Prototype |
+## The journey
 
-The other 19 stations are planned across five acts: cracks in classical physics, the wave function, strange behaviour, atoms and spin, and the deep end.
+| Act | Stations |
+|---|---|
+| 1. Cracks in classical physics | 1 Blackbody radiation · 2 Photoelectric effect · 3 Atomic spectra and the Bohr model · 4 Matter waves |
+| 2. The wave function | 5 Double-slit experiment · 6 Born rule · 7 Schrödinger equation · 8 Particle in a box |
+| 3. Strange behaviour | 9 Uncertainty principle · 10 Superposition · 11 Measurement and collapse · 12 Tunnelling · 13 Harmonic oscillator |
+| 4. Atoms and spin | 14 Hydrogen orbitals · 15 Spin and Stern–Gerlach · 16 Pauli exclusion and the periodic table |
+| 5. The deep end | 17 Entanglement · 18 Bell's theorem · 19 Decoherence · 20 Qubits and quantum gates |
+
+## How it's built
+
+- `index.html` is the observatory map, with the journey path and saved progress.
+- `assets/station.js` is the shared engine: page layout, Three.js scene and camera, narrator (browser speech synthesis with captions), KaTeX maths rendered as native MathML with symbols linked to the scene, derivation stepper, quiz and progress tracking. It also has physics helpers: a Crank–Nicolson Schrödinger solver, complex wave-function ribbons and a Bloch sphere.
+- `assets/station.css` is the shared look.
+- `stations/NN-name/index.html` holds each station's content and simulation as one `QO.station({...})` call.
+
+No build step. Three.js r128 and KaTeX 0.16.9 load from cdnjs.
 
 ## Running it
 
-No build step. Each station is a single self-contained HTML file that loads Three.js from a CDN.
+- Serve the folder with `python3 -m http.server` and visit http://localhost:8000, or
+- enable GitHub Pages (Settings → Pages → Deploy from branch → `main` / root).
 
-- **In a browser:** open `stations/05-double-slit/index.html` directly, or serve the folder locally with `python3 -m http.server` and visit http://localhost:8000.
-- **On GitHub Pages:** Settings → Pages → Deploy from branch → `main` / root. The site root redirects to the current station.
+Opening the files directly from disk works in most browsers, but a local server is more reliable.
 
-Requires a browser with WebGL. Narration uses the browser's built-in speech synthesis.
+## Notes
+
+- Simulations use natural units (ħ = m = 1) where noted on each station.
+- Narration uses the device's built-in voices, so it sounds different on each computer.
+- The physics content should be reviewed by a lecturer before classroom use.
