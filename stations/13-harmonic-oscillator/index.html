@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'harmonic-oscillator',
+short:'The harmonic oscillator',
+lede:'A mass on a spring is the most important system in physics, because almost everything vibrates. Quantum mechanically its energy comes in perfectly even steps, starting above zero.',
+sceneLabel:'A parabolic potential well with its evenly spaced energy levels and wave functions',
+params:{n:0,mode:'eigen',al:2},
+sym:{
+ n:{tex:'n',c:'#38d9c6',name:'level',tip:P=>`n = ${P.n}`},
+ E:{tex:'E_n',c:'#ffd166',name:'energy',tip:P=>`E${P.n} = (${P.n} + ½)ħω = ${(P.n+.5).toFixed(1)} ħω`},
+ hw:{tex:'\\hbar\\omega',c:'#ff6e5a',name:'energy step',tip:()=>'Every rung is exactly ħω apart'},
+ V:{tex:'V',c:'#bba8ff',name:'potential',tip:()=>'V(x) = ½mω²x²'}},
+controls:[
+ {k:'n',sym:'n',label:'level',min:0,max:12,step:1,fmt:v=>'n = '+v},
+ {k:'al',label:'Coherent state size |α|',color:'#ff9bd2',min:0,max:3,step:.05,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'g',label:'Ground state',on:S=>{S.set('mode','eigen');S.set('n',0);}},{id:'hi',label:'High level',on:S=>{S.set('mode','eigen');S.set('n',12);}},{id:'coh',label:'Swing it',on:S=>S.set('mode','coherent')}],
+modes:{k:'mode',label:'State',opts:[['eigen','Energy level'],['coherent','Coherent state']]},
+note:'Units with ħ = m = ω = 1. Each level\'s wave function is drawn on its own rung. A coherent state is a blend of many levels that swings like a classical pendulum.',
+plotH:110,plotLabel:'|ψ|² (gold) against where a classical spring spends its time (white)',
+camera:{az:.15,el:.25,r:13.5,target:[0,3.2,-1]},
+sim(T,scene,S){
+ const P=S.P,N=361,X0=-6,X1=6,sc=.9,ys=.55,NM=40,xs=[],sx=[];for(let i=0;i<N;i++){xs.push(X0+(X1-X0)*i/(N-1));sx.push(xs[i]*sc);}
+ // eigenfunctions by recurrence
+ const H=[];{let p0=xs.map(x=>Math.pow(Math.PI,-.25)*Math.exp(-x*x/2)),p1=xs.map((x,i)=>Math.SQRT2*x*p0[i]);H.push(p0,p1);for(let n=1;n<NM;n++){const pn=xs.map((x,i)=>Math.sqrt(2/(n+1))*x*H[n][i]-Math.sqrt(n/(n+1))*H[n-1][i]);H.push(pn);}}
+ // potential curve
+ const vp=[];for(let i=0;i<N;i++){const v=.5*xs[i]*xs[i];if(v*ys<8.2)vp.push(new T.Vector3(sx[i],v*ys,-2));}
+ const vg=new T.Group();for(let i=0;i<vp.length-1;i++)vg.add(QO.rod(T,vp[i],vp[i+1],.04,0xbba8ff));scene.add(vg);
+ const levels=new T.Group();scene.add(levels);
+ function buildLevels(){levels.clear();for(let n=0;n<=12;n++){const E=n+.5,a=Math.sqrt(2*E),y=E*ys;const on=n===P.n&&P.mode==='eigen';
+  levels.add(QO.rod(T,new T.Vector3(-a*sc,y,-2),new T.Vector3(a*sc,y,-2),on?.035:.015,on?0xffd166:0x6a6a40,on?1:.6));
+  if(n<=12){const pts=new Float32Array(N*3),g=new T.BufferGeometry();for(let i=0;i<N;i++){pts[i*3]=sx[i];pts[i*3+1]=y+H[n][i]*.45;pts[i*3+2]=-2;}g.setAttribute('position',new T.BufferAttribute(pts,3));
+   levels.add(new T.Line(g,new T.LineBasicMaterial({color:on?0x38d9c6:0x2a7a70,transparent:true,opacity:on?1:.55})));}}}
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-1.9,.35);scene.add(fill);
+ const ball=new T.Mesh(new T.SphereGeometry(.18,16,12),new T.MeshBasicMaterial({color:0xffffff}));scene.add(ball);
+ const re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N);let cr=[];
+ function coef(){cr=[];const a=P.al;let c=Math.exp(-a*a/2);for(let n=0;n<NM;n++){cr.push(c);c*=a/Math.sqrt(n+1);}}
+ function draw(t){const coh=P.mode==='coherent';let base=coh?(P.al*P.al+.5)*ys:(P.n+.5)*ys;
+  if(!coh){const w=(P.n+.5)*t,c=Math.cos(w),s=Math.sin(w);for(let i=0;i<N;i++){re[i]=H[P.n][i]*c;im[i]=-H[P.n][i]*s;rho[i]=H[P.n][i]**2;}ball.visible=false;}
+  else{for(let i=0;i<N;i++){let r=0,m=0;for(let n=0;n<NM;n++){if(cr[n]<1e-6)continue;const w=(n+.5)*t;r+=cr[n]*Math.cos(w)*H[n][i];m-=cr[n]*Math.sin(w)*H[n][i];}re[i]=r;im[i]=m;rho[i]=r*r+m*m;}
+   ball.visible=true;ball.position.set(Math.SQRT2*P.al*Math.cos(t)*sc,base,0);}
+  rib.update(sx,re,im,1.1,base);fill.update(sx,rho,2.2,0);}
+ const chip=()=>S.chip(P.mode==='eigen'?`Level n = ${P.n}: E = ${(P.n+.5).toFixed(1)} ħω, ${P.n} node${P.n===1?'':'s'}`:`Coherent state: average energy ${(P.al*P.al+.5).toFixed(2)} ħω, swinging like a classical spring`);
+ coef();buildLevels();draw(0);chip();
+ return {
+  param(k){coef();buildLevels();chip();S.dirty();},
+  hl(k){vg.children.forEach(m=>m.material.color.setHex(k==='V'?0xd8ccff:0xbba8ff));},
+  update(dt,t){draw(t*1.2);if(P.mode==='coherent')S.dirty();},
+  plot(g,W,H2){const L=12,Rr=W-12,top=14,base=H2-14,X=x=>L+(x-X0)/(X1-X0)*(Rr-L);let mx=0;for(let i=0;i<N;i++)mx=Math.max(mx,rho[i]);
+   const sc2=(base-top)/Math.max(mx,.12);g.beginPath();g.moveTo(X(X0),base);for(let i=0;i<N;i++)g.lineTo(X(xs[i]),base-rho[i]*sc2);g.lineTo(X(X1),base);g.fillStyle='rgba(255,209,102,.3)';g.fill();
+   QO.line(g,xs.map((x,i)=>[X(x),base-rho[i]*sc2]),'#ffd166',1.6);
+   const E=P.mode==='eigen'?P.n+.5:P.al*P.al+.5,A=Math.sqrt(2*E);if(P.mode==='eigen'){const pts=[];for(let i=0;i<N;i++){const x=xs[i];if(Math.abs(x)<A*.995)pts.push([X(x),base-Math.min(base-top,1/(Math.PI*Math.sqrt(A*A-x*x))*sc2)]);}QO.line(g,pts,'rgba(255,255,255,.85)',1.4,[4,3]);}
+   QO.line(g,[[X(-A),top],[X(-A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.line(g,[[X(A),top],[X(A),base]],'rgba(187,168,255,.5)',1,[2,4]);QO.txt(g,'turning points',X(A)+4,top+4,'#bba8ff');}};
+},
+live:P=>({E:(P.n+.5).toFixed(1)+' ħω',z:'0.5 ħω',ce:(P.al*P.al+.5).toFixed(2)+' ħω',dn:P.al.toFixed(2)}),
+tour:[
+ {s:'Welcome to Station 13. Atoms in a molecule, a pendulum, the electromagnetic field itself: near the bottom of any valley, things vibrate like a mass on a spring. This purple curve is that spring\'s potential energy.',a:S=>{S.set('mode','eigen');S.set('n',0);}},
+ {s:'Here is the lowest state, the ground state. It is a simple bell curve, and its energy is not zero but half of h-bar omega. Even at absolute zero, it still jiggles.'},
+ {s:'Climb the ladder. Every rung is exactly h-bar omega above the last, perfectly evenly spaced. Each step up adds one more node.',a:S=>S.set('n',3)},
+ {s:'Now a high level. The quantum probability bunches up near the turning points, just where a classical spring slows down and spends most of its time. Big quantum numbers look classical.',a:S=>S.set('n',12)},
+ {s:'A coherent state is a special blend of many levels. It keeps its shape and swings back and forth exactly like the classical ball. Laser light is in states like this.',a:S=>{S.set('al',2);S.set('mode','coherent');}},
+ {s:'Even spacing means energy is added in identical packets, h-bar omega at a time. For light, those packets are photons. Open the maths tab.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>An evenly spaced ladder</h3>
+$$\KV=\tfrac12m\omega^2x^2\qquad\Rightarrow\qquad \KE=\left(\Kn+\tfrac12\right)\Khw,\quad \Kn=0,1,2,\dots$$
+<div class="live">Level $\Kn$ has energy <b data-live="E"></b>. The lowest possible energy is <b data-live="z"></b>, not zero.</div>
+<p>Every gap is exactly $\Khw$. A vibrating molecule absorbs or emits light at one frequency for this reason, giving sharp infrared absorption lines.</p>`,
+String.raw`
+<h3>The wave functions</h3>
+<p>In units where $\hbar=m=\omega=1$:</p>
+$$\psi_{\Kn}(x)=\frac{1}{\sqrt{2^{\Kn}\Kn!}}\,\pi^{-1/4}H_{\Kn}(x)\,e^{-x^2/2}$$
+<p>where $H_{\Kn}$ are Hermite polynomials: $H_0=1$, $H_1=2x$, $H_2=4x^2-2$. The simulation builds them from the recurrence $\psi_{\Kn+1}=\sqrt{\tfrac{2}{\Kn+1}}\,x\,\psi_{\Kn}-\sqrt{\tfrac{\Kn}{\Kn+1}}\,\psi_{\Kn-1}$.</p>
+<h3>The correspondence principle</h3>
+<p>A classical oscillator with amplitude $A$ spends time in proportion to $1/|v|$, giving the density $P_{\text{cl}}(x)=1/(\pi\sqrt{A^2-x^2})$. For large $\Kn$, $|\psi_{\Kn}|^2$ wiggles around this curve, as the plot shows.</p>`,
+String.raw`
+<h3>Ladder operators</h3>
+$$\hat a=\sqrt{\frac{m\omega}{2\hbar}}\left(\hat x+\frac{i\hat p}{m\omega}\right),\qquad[\hat a,\hat a^\dagger]=1,\qquad \hat H=\Khw\left(\hat a^\dagger\hat a+\tfrac12\right)$$
+<p>From the commutator, $\hat H\hat a^\dagger=\hat a^\dagger(\hat H+\Khw)$, so $\hat a^\dagger$ raises the energy by exactly $\Khw$ and $\hat a$ lowers it. The ladder must stop at a state with $\hat a|0\rangle=0$, which forces $E_0=\Khw/2$.</p>
+<h3>Coherent states</h3>
+<p>Eigenstates of the lowering operator, $\hat a|\alpha\rangle=\alpha|\alpha\rangle$:</p>
+$$|\alpha\rangle=e^{-|\alpha|^2/2}\sum_{\Kn}\frac{\alpha^{\Kn}}{\sqrt{\Kn!}}|\Kn\rangle$$
+<p>The number of quanta is Poisson-distributed with mean $|\alpha|^2$, and the packet stays a minimum-uncertainty Gaussian that swings as $\langle x\rangle\propto|\alpha|\cos\omega t$. Here the mean energy is <b data-live="ce"></b>.</p>
+<h3>Quantum fields</h3>
+<p>Each mode of the electromagnetic field is a harmonic oscillator. Its $\Kn$ is the number of photons in the mode, and its zero-point energy produces measurable effects such as the Casimir force.</p>`],
+deriveTitle:'Check the ground state',
+derive:[
+ {t:String.raw`The time-independent Schrödinger equation for the oscillator, with $\hbar=m=\omega=1$:`,m:String.raw`-\tfrac12\psi''+\tfrac12x^2\psi=E\psi`},
+ {t:'Guess a Gaussian, the shape that minimises uncertainty:',m:String.raw`\psi_0=e^{-x^2/2}`},
+ {t:'Differentiate twice:',m:String.raw`\psi_0'=-x\,e^{-x^2/2},\qquad\psi_0''=(x^2-1)\,e^{-x^2/2}`},
+ {t:'Your turn. Substitute into the left-hand side. What is $E$?',q:{o:['$E=\\tfrac12$','$E=0$','$E=1$'],a:0,ok:'Right: $-\\tfrac12(x^2-1)+\\tfrac12x^2=\\tfrac12$. The $x^2$ terms cancel exactly.',no:'Not quite. $-\\tfrac12(x^2-1)\\psi+\\tfrac12x^2\\psi$: the $x^2$ parts cancel, leaving a constant.'}},
+ {t:'Restoring units, the ground-state energy is half a quantum. It can never be removed:',m:String.raw`E_0=\tfrac12\Khw`}],
+myths:[
+ ['"At absolute zero everything stops moving"','A quantum oscillator keeps its zero-point energy $\\tfrac12\\hbar\\omega$. Liquid helium stays liquid at normal pressure down to absolute zero for this reason.'],
+ ['"The particle is most likely at the centre"','Only in low levels. At high $n$ it is most likely near the turning points, like a classical swing, which lingers at the ends.'],
+ ['"Quantum levels always get closer as energy rises"','That is true for hydrogen, but the harmonic oscillator\'s levels are exactly evenly spaced, and the box\'s spread apart.']],
+quiz:[
+ {q:'What is the ground-state energy of a quantum harmonic oscillator?',o:['0','$\\tfrac12\\hbar\\omega$','$\\hbar\\omega$'],a:1,e:'Zero-point energy.'},
+ {q:'How are the energy levels spaced?',o:['Evenly, by $\\hbar\\omega$','Closer together as $n$ rises','Further apart as $n$ rises'],a:0,e:'$E_n=(n+\\tfrac12)\\hbar\\omega$.'},
+ {q:'How many nodes does $\\psi_3$ have?',o:['2','3','4'],a:1,e:'Level $n$ has $n$ nodes.'},
+ {q:'For large $n$, $|\\psi_n|^2$ is largest…',o:['at the centre','near the turning points','outside the well'],a:1,e:'It approaches the classical density, which peaks where the oscillator moves slowest.'},
+ {q:'What does the raising operator $\\hat a^\\dagger$ do?',o:['Adds one quantum of energy $\\hbar\\omega$','Doubles the energy','Measures the position'],a:0,e:'$\\hat a^\\dagger|n\\rangle=\\sqrt{n+1}|n+1\\rangle$.'}]
+});
+</script>
+</body>
+</html>

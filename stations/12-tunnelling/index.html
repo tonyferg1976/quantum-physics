@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'tunnelling',
+short:'Quantum tunnelling',
+lede:'A ball without enough energy can never roll over a hill. A quantum particle sometimes appears on the other side anyway. Watch the wave leak through.',
+sceneLabel:'A wave packet hitting a potential barrier, partly reflecting and partly tunnelling through',
+params:{k0:1.6,V0:2,w:1},
+sym:{
+ E:{tex:'E',c:'#ffd166',name:'particle energy',tip:P=>`E ≈ ${(P.k0*P.k0/2).toFixed(2)}`},
+ V:{tex:'V_0',c:'#bba8ff',name:'barrier height',tip:P=>`V₀ = ${P.V0.toFixed(2)}`},
+ w:{tex:'w',c:'#38d9c6',name:'barrier width',tip:P=>`w = ${P.w.toFixed(2)}`},
+ kap:{tex:'\\kappa',c:'#ff6e5a',name:'decay rate inside',tip:P=>{const E=P.k0*P.k0/2;return E<P.V0?`κ = ${Math.sqrt(2*(P.V0-E)).toFixed(2)}: the wave shrinks by e every ${(1/Math.sqrt(2*(P.V0-E))).toFixed(2)}`:'E > V₀: the wave oscillates inside';}},
+ T:{tex:'T',c:'#ff9bd2',name:'transmission probability',tip:P=>`T = ${Tx(P.k0*P.k0/2,P.V0,P.w).toFixed(4)}`}},
+controls:[
+ {k:'k0',sym:'E',label:'energy (via wavenumber k₀)',min:.6,max:3,step:.02,fmt:v=>'E ≈ '+(v*v/2).toFixed(2)},
+ {k:'V0',sym:'V',label:'barrier height',min:0,max:5,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'w',sym:'w',label:'barrier width',min:.1,max:3,step:.05,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'re',label:'Fire again',on:S=>S.restart()},{id:'thin',label:'Thin barrier',on:S=>S.set('w',.4)},{id:'thick',label:'Thick barrier',on:S=>S.set('w',2)}],
+note:'Solved live with Crank–Nicolson (ħ = m = 1). The packet carries a small spread of energies, so the measured transmission is close to, not exactly, the single-energy formula.',
+plotH:112,plotLabel:'Transmission T against energy (line), with this run\'s result (dot)',
+camera:{az:.2,el:.34,r:12,target:[0,1.3,-.6]},
+sim(T,scene,S){
+ const P=S.P,N=900,X0=-35,X1=35,sc=.22,cn=QO.CN(N,X0,X1,.02),sx=Array.from(cn.xs,x=>x*sc),rho=new Float64Array(N),vS=.6,sig=3;
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2.4,.45);scene.add(fill);
+ scene.add(QO.rod(T,new T.Vector3(X0*sc,1.6,0),new T.Vector3(X1*sc,1.6,0),.012,0x4a56a8));
+ const bm=new T.MeshStandardMaterial({color:0x6a5ad0,transparent:true,opacity:.5,emissive:0x1a1050});const bar=new T.Mesh(new T.BoxGeometry(1,1,4.8),bm);scene.add(bar);
+ const eline=QO.rod(T,new T.Vector3(X0*sc,0,-2.42),new T.Vector3(X1*sc,0,-2.42),.025,0xffd166);scene.add(eline);
+ const wr=new T.Group();scene.add(wr);
+ let run=true,t=0,acc=0,res=null,ct=0,done=false;
+ function setup(){const h=P.w/2;for(let j=0;j<N;j++)cn.V[j]=Math.abs(cn.xs[j])<=h?P.V0:0;cn.prep();cn.gauss(-14,sig,P.k0);t=0;done=false;
+  bar.scale.set(Math.max(.03,P.w*sc),Math.max(.02,P.V0*vS),1);bar.position.set(0,P.V0*vS/2,-.4);eline.position.y=P.k0*P.k0/2*vS;
+  wrUp();draw();S.dirty();}
+ function wrUp(){wr.clear();if(S.hl==='w')wr.add(QO.rod(T,new T.Vector3(-P.w*sc/2,.05,2.2),new T.Vector3(P.w*sc/2,.05,2.2),.05,0x38d9c6));}
+ function draw(){for(let j=0;j<N;j++)rho[j]=cn.re[j]**2+cn.im[j]**2;fill.update(sx,rho,10);rib.update(sx,cn.re,cn.im,3.4,1.6);}
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.restart=()=>{setup();if(!run)S.toggle();};
+ setup();
+ const chip=()=>{const tr=cn.norm(P.w/2+.5,null),rf=cn.norm(null,-P.w/2-.5);S.chip(`Transmitted ${(tr*100).toFixed(1)}%, reflected ${(rf*100).toFixed(1)}%, formula T = ${(Tx(P.k0*P.k0/2,P.V0,P.w)*100).toFixed(1)}%`);};chip();
+ return {
+  param(){res=null;setup();chip();},
+  hl(k){bm.emissive.setHex(k==='V'?0x4a30c0:0x1a1050);eline.material.color.setHex(k==='E'?0xffffff:0xffd166);wrUp();},
+  update(dt){if(!run)return;acc+=dt;const n=Math.min(8,Math.floor(acc/.016));if(n<=0)return;acc-=n*.016;cn.step(n);t+=n*.02;draw();ct+=dt;if(ct>.2){ct=0;chip();}
+   if(!done&&t*P.k0>36){done=true;res=cn.norm(P.w/2+.5,null);S.dirty();}if(t*P.k0>46){setup();}},
+  plot(g,W,H){const L=44,Rr=W-14,top=14,base=H-20,Em=Math.max(2.5*P.V0,5),X=E=>L+E/Em*(Rr-L),Y=v=>base-v*(base-top);
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.line(g,[[L,top],[L,base]],'#3a4680');QO.txt(g,'1',L-6,Y(1),'#a3aed0','right');QO.txt(g,'0',L-6,base,'#a3aed0','right');QO.txt(g,'energy E →',Rr,base+11,'#a3aed0','right');
+   if(P.V0>0){QO.line(g,[[X(P.V0),top],[X(P.V0),base]],'#bba8ff',1,[4,4]);QO.txt(g,'V₀',X(P.V0)+4,top+4,'#bba8ff');}
+   const pts=[];for(let i=1;i<=300;i++){const E=Em*i/300;pts.push([X(E),Y(Tx(E,P.V0,P.w))]);}QO.line(g,pts,'#ff9bd2',S.hl==='T'?3:2);
+   const E=P.k0*P.k0/2;g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.arc(X(E),Y(Tx(E,P.V0,P.w)),6,0,7);g.stroke();
+   if(res!=null){g.fillStyle='#ffd166';g.beginPath();g.arc(X(E),Y(res),4,0,7);g.fill();QO.txt(g,`this run: ${(res*100).toFixed(1)}%`,Math.min(X(E)+10,Rr-110),Math.max(top+6,Y(res)-12),'#ffd166');}}};
+},
+live:P=>{const E=P.k0*P.k0/2,k=E<P.V0?Math.sqrt(2*(P.V0-E)):0,T=Tx(E,P.V0,P.w);return {E:E.toFixed(2),k:E<P.V0?k.toFixed(2):'n/a (E > V₀)',T:T<1e-3?T.toExponential(2):T.toFixed(4),Ta:E<P.V0?(16*E*(P.V0-E)/(P.V0*P.V0)*Math.exp(-2*k*P.w)).toFixed(4):'n/a',d:E<P.V0?(1/k).toFixed(2):'n/a'};},
+tour:[
+ {s:'Welcome to Station 12. Roll a ball at a hill too high for it, and it rolls back. Every time. A quantum particle doesn\'t always.',a:S=>{S.set('k0',1.6);S.set('V0',2);S.set('w',1);}},
+ {s:'The gold line is the particle\'s energy. The purple block is a barrier higher than that. Classically the packet must bounce straight back.'},
+ {s:'But watch. Inside the barrier the wave doesn\'t stop dead. It shrinks exponentially. If the barrier is thin, some of it is still there on the far side, and carries on.'},
+ {s:'Make the barrier thicker and the transmitted part all but vanishes. Tunnelling falls off exponentially with width.',a:S=>S.set('w',2)},
+ {s:'A thin barrier lets a big fraction through. This is how alpha particles escape from nuclei, how the Sun\'s protons fuse, and how flash memory stores your data.',a:S=>S.set('w',.4)},
+ {s:'Now give the particle more energy than the barrier. Classically it always passes. Quantum mechanically some still reflects, unless the barrier width fits a whole number of half-wavelengths.',a:S=>{S.set('w',1.5);S.set('k0',2.6);}},
+ {s:'Open the maths tab to find the transmission formula.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Leaking through</h3>
+<p>Inside a barrier taller than the particle's energy, the wave decays exponentially instead of oscillating:</p>
+$$\psi\propto e^{-\Kkap x},\qquad \Kkap=\frac{\sqrt{2m(\KV-\KE)}}{\hbar}$$
+<p>For a wide barrier, the chance of getting through is roughly</p>
+$$\KT\approx\frac{16\KE(\KV-\KE)}{\KV^2}\,e^{-2\Kkap\Kw}$$
+<div class="live">Here $\KE$ = <b data-live="E"></b>, $\Kkap$ = <b data-live="k"></b> (the wave shrinks by a factor e every <b data-live="d"></b>), and the exact $\KT$ = <b data-live="T"></b>. The approximation gives <b data-live="Ta"></b>.</div>`,
+String.raw`
+<h3>The exact result</h3>
+<p>Matching $\psi$ and $\psi'$ at both edges of a rectangular barrier gives, for $\KE<\KV$:</p>
+$$\KT=\left[1+\frac{\KV^2\sinh^2(\Kkap\Kw)}{4\KE(\KV-\KE)}\right]^{-1}$$
+<p>and for $\KE>\KV$, with $k'=\sqrt{2m(\KE-\KV)}/\hbar$:</p>
+$$\KT=\left[1+\frac{\KV^2\sin^2(k'\Kw)}{4\KE(\KE-\KV)}\right]^{-1}$$
+<p>$\KT=1$ exactly when $k'\Kw=n\pi$: resonant transmission, the ripples you see in the plot above $V_0$.</p>`,
+String.raw`
+<h3>WKB and smooth barriers</h3>
+<p>For a barrier of any smooth shape $V(x)$, the leading behaviour is</p>
+$$\KT\approx\exp\!\left(-\frac{2}{\hbar}\int_{x_1}^{x_2}\sqrt{2m\,(V(x)-\KE)}\,dx\right)$$
+<p>integrated between the classical turning points.</p>
+<h3>Alpha decay</h3>
+<p>George Gamow (and independently Gurney and Condon) used this in 1928. An alpha particle rattles inside a nucleus about $10^{21}$ times a second, and the Coulomb barrier lets it out with probability $e^{-2G}$. Tiny changes in energy change $G$ enormously, which is why half-lives range from microseconds to billions of years (the Geiger–Nuttall law).</p>
+<h3>The scanning tunnelling microscope</h3>
+<p>With a work function of about 4 eV, $\Kkap\approx10\ \text{nm}^{-1}$, so the tunnelling current changes by about $e^{2}\approx7$ for every 0.1 nm of tip height. That sensitivity lets an STM image single atoms (Binnig and Rohrer, Nobel Prize 1986).</p>`],
+deriveTitle:'Why the wave decays inside',
+derive:[
+ {t:String.raw`Inside the barrier $V=\KV$, and the time-independent Schrödinger equation reads:`,m:String.raw`-\frac{\hbar^2}{2m}\psi''+\KV\psi=\KE\psi`},
+ {t:String.raw`Rearrange. Because $\KV>\KE$, the right-hand side has a positive coefficient:`,m:String.raw`\psi''=\frac{2m(\KV-\KE)}{\hbar^2}\,\psi`},
+ {t:String.raw`Your turn. Writing this as $\psi`'=\Kkap^2\psi$, what is $\Kkap$?',q:{o:['$\\kappa=\\sqrt{2m(V_0-E)}/\\hbar$','$\\kappa=2m(V_0-E)/\\hbar^2$','$\\kappa=\\sqrt{2mE}/\\hbar$'],a:0,ok:'Right. $\\kappa$ is real when $V_0>E$.',no:'Not quite. $\\kappa^2$ is the coefficient, so take its square root.'}},
+ {t:String.raw`The solutions of $\psi`'=\Kkap^2\psi$ are real exponentials, not waves:',m:String.raw`\psi=Ae^{-\Kkap x}+Be^{\Kkap x}`},
+ {t:String.raw`For a thick barrier the growing term must be tiny, so the amplitude falls by about $e^{-\Kkap\Kw}$ across it, and the probability by its square:`,m:String.raw`\KT\sim e^{-2\Kkap\Kw}`}],
+myths:[
+ ['"The particle borrows energy to get over the barrier"','Energy is conserved throughout. The particle never has more energy than $E$; the wave simply doesn\'t vanish in the classically forbidden region.'],
+ ['"Tunnelling is instantaneous or faster than light"','How long tunnelling "takes" is subtle and debated, but it cannot carry signals faster than light.'],
+ ['"Only things smaller than atoms can tunnel"','Anything can in principle, but $e^{-2\\kappa w}$ becomes unimaginably small for heavy objects and thick barriers. Superconducting circuits show tunnelling of collective states containing billions of electrons.']],
+quiz:[
+ {q:'You double the width of a thick barrier. Tunnelling probability…',o:['halves','is roughly squared (much smaller)','doubles'],a:1,e:'$T\\sim e^{-2\\kappa w}$, so doubling $w$ squares the exponential factor.'},
+ {q:'Inside a barrier with $V_0>E$, the wave function…',o:['oscillates faster','decays exponentially','is exactly zero'],a:1,e:'$\\psi\\propto e^{-\\kappa x}$.'},
+ {q:'A heavier particle with the same $E$ and $V_0$ tunnels…',o:['more easily','less easily','the same'],a:1,e:'$\\kappa\\propto\\sqrt m$, so heavier particles decay faster inside.'},
+ {q:'If $E>V_0$, quantum mechanically the particle…',o:['always passes','may still partly reflect','always reflects'],a:1,e:'Except at resonances, some of the wave reflects.'},
+ {q:'Which of these relies on tunnelling?',o:['Alpha decay','A pendulum swinging','A ball rolling downhill'],a:0,e:'Alpha particles tunnel through the nuclear Coulomb barrier.'}]
+});
+function Tx(E,V,w){if(E<=0)return 0;if(V<=0)return 1;if(Math.abs(E-V)<1e-6)return 1/(1+V*w*w/2);if(E<V){const k=Math.sqrt(2*(V-E)),s=Math.sinh(k*w);return 1/(1+V*V*s*s/(4*E*(V-E)));}const k=Math.sqrt(2*(E-V)),s=Math.sin(k*w);return 1/(1+V*V*s*s/(4*E*(E-V)));}
+</script>
+</body>
+</html>

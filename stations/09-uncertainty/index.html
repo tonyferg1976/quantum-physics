@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'uncertainty',
+lede:'Build a particle out of waves. To make it sharply located you need many different wavelengths, which means a spread of momenta. You can\'t have both sharp at once.',
+sceneLabel:'Component waves of different momenta adding up to a localised wave packet',
+params:{sig:1.2,nc:21,k0:2.5,run:'run'},
+sym:{
+ x:{tex:'\\Delta x',c:'#ff6e5a',name:'position spread',tip:P=>`Δx = ${P.sig.toFixed(2)} at the start`},
+ p:{tex:'\\Delta p',c:'#38d9c6',name:'momentum spread',tip:P=>`Δp = ħ/(2Δx) = ${(1/(2*P.sig)).toFixed(2)} ħ`},
+ hb:{tex:'\\hbar',c:'#ffd166',name:'reduced Planck constant',tip:()=>'ħ = 1.055 × 10⁻³⁴ J s'},
+ k:{tex:'k',c:'#bba8ff',name:'wavenumber',tip:P=>`Centre k₀ = ${P.k0.toFixed(2)}`}},
+controls:[
+ {k:'sig',sym:'x',label:'starting width',min:.35,max:3,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'nc',label:'Number of component waves',color:'#38d9c6',min:3,max:41,step:2,fmt:v=>String(v)},
+ {k:'k0',sym:'k',label:'average wavenumber',min:0,max:4,step:.05,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'narrow',label:'Squeeze it',on:S=>S.set('sig',.45)},{id:'wide',label:'Spread it',on:S=>S.set('sig',2.6)},{id:'re',label:'Restart',on:S=>S.restart()}],
+modes:{k:'run',label:'Time',opts:[['run','Evolving'],['freeze','Frozen']]},
+note:'Units with ħ = m = 1. Behind: each component wave, its height set by its weight. Front: their sum. With few components the packet repeats itself further along.',
+plotH:120,plotLabel:'Left: |ψ(x)|² with Δx. Right: momentum weights with Δp.',
+camera:{az:.45,el:.42,r:13,target:[0,1.2,-1.6]},
+sim(T,scene,S){
+ const P=S.P,N=480,X0=-15,X1=15,sc=.45,xs=[],sx=[];for(let i=0;i<N;i++){xs.push(X0+(X1-X0)*i/(N-1));sx.push(xs[i]*sc);}
+ const re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N);let comp=[],t=0,lines=new T.Group();scene.add(lines);
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xff6e5a,0,.25);scene.add(fill);
+ scene.add(QO.rod(T,new T.Vector3(X0*sc,1.6,0),new T.Vector3(X1*sc,1.6,0),.012,0x4a56a8));
+ function weights(){const sk=1/(2*P.sig),n=P.nc,dk=6*sk/Math.max(1,n-1),w=[];let s=0;for(let j=0;j<n;j++){const k=P.k0+(j-(n-1)/2)*dk,a=Math.exp(-(k-P.k0)**2/(4*sk*sk));w.push([k,a]);s+=a*a;}return w.map(([k,a])=>[k,a/Math.sqrt(s)]);}
+ function buildLines(){lines.clear();comp=weights();const n=comp.length;comp.forEach(([k,a],j)=>{const pts=new Float32Array(N*3);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pts,3));
+  const hue=n>1?j/(n-1):.5,c=new T.Color().setHSL(.48+.25*hue,.7,.6);const l=new T.Line(g,new T.LineBasicMaterial({color:c,transparent:true,opacity:.35+.6*a/Math.max(...comp.map(q=>q[1]))}));l.k=k;l.a=a;l.z=-1.2-j*(3.6/Math.max(1,n-1));lines.add(l);});}
+ function draw(){let mx=0;const n=comp.length,norm=1/Math.sqrt(n)*Math.sqrt(n);
+  for(let i=0;i<N;i++){let r=0,m=0;for(const [k,a] of comp){const ph=k*xs[i]-k*k*t/2;r+=a*Math.cos(ph);m+=a*Math.sin(ph);}re[i]=r;im[i]=m;rho[i]=r*r+m*m;if(rho[i]>mx)mx=rho[i];}
+  const s=1/Math.sqrt(mx||1);for(let i=0;i<N;i++){re[i]*=s;im[i]*=s;rho[i]/=mx||1;}
+  rib.update(sx,re,im,1.3,1.6);fill.update(sx,rho,1.2,0);
+  const amx=Math.max(...comp.map(q=>q[1]));lines.children.forEach(l=>{const p=l.geometry.attributes.position.array;for(let i=0;i<N;i++){const ph=l.k*xs[i]-l.k*l.k*t/2;p[i*3]=sx[i];p[i*3+1]=1.6+.7*l.a/amx*Math.cos(ph);p[i*3+2]=l.z;}l.geometry.attributes.position.needsUpdate=true;});}
+ function dx(){let s=0,m=0,m2=0;const h=(X1-X0)/(N-1);for(let i=0;i<N;i++){s+=rho[i];m+=xs[i]*rho[i];m2+=xs[i]*xs[i]*rho[i];}m/=s;m2/=s;return Math.sqrt(Math.max(0,m2-m*m));}
+ function dp(){let m=0,m2=0;comp.forEach(([k,a])=>{m+=k*a*a;m2+=k*k*a*a;});return Math.sqrt(Math.max(0,m2-m*m));}
+ S.restart=()=>{t=0;draw();S.dirty();};
+ buildLines();draw();let ct=0;
+ const chip=()=>{const a=dx(),b=dp();S.chip(`Δx = ${a.toFixed(2)}, Δp = ${b.toFixed(2)}ħ, product = ${(a*b).toFixed(2)}ħ (minimum 0.5ħ)`);};chip();
+ return {
+  param(k){if(k!=='run'){buildLines();t=0;}draw();chip();},
+  hl(k){lines.children.forEach(l=>l.material.opacity=k==='p'||k==='k'?.95:.35+.6*l.a);fill.material.opacity=k==='x'?.6:.25;},
+  update(dt){if(P.run==='run'&&!S.reduce){t+=dt*.8;if(t>12)t=0;draw();ct+=dt;if(ct>.25){ct=0;chip();S.dirty();}}},
+  plot(g,W,H){const mid=W*.5,top=16,base=H-18;
+   // left: density
+   const L=12,R1=mid-16,X=x=>L+(x-X0)/(X1-X0)*(R1-L);g.beginPath();g.moveTo(L,base);for(let i=0;i<N;i+=2)g.lineTo(X(xs[i]),base-rho[i]*(base-top));g.lineTo(R1,base);g.fillStyle='rgba(255,110,90,.3)';g.fill();
+   let s=0,m=0;for(let i=0;i<N;i++){s+=rho[i];m+=xs[i]*rho[i];}m/=s;const d=dx();QO.line(g,[[X(m-d),base-6],[X(m+d),base-6]],'#ff6e5a',2.5);QO.txt(g,`Δx = ${d.toFixed(2)}`,X(m),top-4,'#ff6e5a','center');
+   QO.txt(g,'position x',R1,base+10,'#a3aed0','right');
+   // right: momentum
+   const L2=mid+16,R2=W-12,kmin=P.k0-4,kmax=P.k0+4,K=k=>L2+(k-kmin)/(kmax-kmin)*(R2-L2),amx=Math.max(...comp.map(q=>q[1]))**2;
+   comp.forEach(([k,a])=>{const x=K(k);if(x<L2||x>R2)return;QO.line(g,[[x,base],[x,base-a*a/amx*(base-top)]],'#38d9c6',2);});
+   const b=dp();QO.line(g,[[K(P.k0-b),base-6],[K(P.k0+b),base-6]],'#38d9c6',2.5);QO.txt(g,`Δp = ${b.toFixed(2)}ħ`,K(P.k0),top-4,'#38d9c6','center');QO.txt(g,'momentum p',R2,base+10,'#a3aed0','right');
+   QO.line(g,[[mid,top],[mid,base]],'#2a3370');}};
+},
+live:P=>({dx:P.sig.toFixed(2),dp:(1/(2*P.sig)).toFixed(3)+'ħ',pr:'0.5ħ',ex:(1.055e-34/(2*1e-10*9.109e-31)/1000).toFixed(0)+' km/s'}),
+tour:[
+ {s:'Welcome to Station 9. Werner Heisenberg found in 1927 that position and momentum can\'t both be pinned down at once. Let\'s see why, by building a particle out of waves.',a:S=>{S.set('nc',21);S.set('sig',1.2);S.set('run','freeze');}},
+ {s:'Behind are pure waves, each with one definite momentum. On their own, each one is spread over all of space. In front is what you get when you add them up: a localised packet.'},
+ {s:'Squeeze the packet narrower. To cancel more sharply everywhere except one spot, you need a wider range of wavelengths. The momentum spread on the right grows.',a:S=>S.set('sig',.45)},
+ {s:'Now spread it out. Few wavelengths are needed, so momentum is nearly definite, but position is vague. The product of the two spreads never drops below h-bar over two.',a:S=>S.set('sig',2.6)},
+ {s:'Use just a handful of waves and the packet repeats itself along the line. A truly single packet needs a continuum of momenta.',a:S=>{S.set('sig',1);S.set('nc',5);}},
+ {s:'Let it evolve. Each momentum moves at its own speed, so the packet spreads and the product grows. The bound is the minimum, reached only by a Gaussian at one instant.',a:S=>{S.set('nc',31);S.set('run','run');S.restart();}},
+ {s:'This is not about clumsy measurement. It\'s built into what a wave is. Open the maths tab to prove it.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>The uncertainty principle</h3>
+$$\Kx\,\Kp\ \ge\ \frac{\Khb}{2}$$
+<p>A narrow packet needs many wavelengths, so a wide spread of momenta. A packet with nearly one momentum must be spread over a long distance.</p>
+<div class="live">At the start this packet has $\Kx$ = <b data-live="dx"></b> and $\Kp$ = <b data-live="dp"></b>, giving exactly the minimum product <b data-live="pr"></b>.</div>
+<p>For an electron confined to an atom ($\Kx\approx0.1$ nm), $\Delta v\ge\hbar/(2m\Kx)\approx$ <b data-live="ex"></b>. That jitter is why atoms don't collapse.</p>`,
+String.raw`
+<h3>Position and momentum are a Fourier pair</h3>
+<p>Any wave function can be written as a sum of momentum waves:</p>
+$$\psi(x)=\frac{1}{\sqrt{2\pi}}\int\phi(\Kk)\,e^{i\Kk x}\,d\Kk,\qquad p=\Khb\Kk$$
+<p>$|\phi(\Kk)|^2$ is the probability distribution of momentum. A function and its Fourier transform cannot both be narrow, and the Gaussian is the best compromise.</p>`,
+String.raw`
+<h3>The general uncertainty relation</h3>
+<p>For any two observables $\hat A$ and $\hat B$ (Robertson, 1929):</p>
+$$\Delta A\,\Delta B\ \ge\ \frac12\left|\langle[\hat A,\hat B]\rangle\right|$$
+<p>For position and momentum the commutator is a constant:</p>
+$$[\hat x,\hat p]=i\Khb\quad\Rightarrow\quad\Kx\Kp\ge\frac{\Khb}{2}$$
+<p><b>Proof sketch.</b> Let $\hat a=\hat A-\langle A\rangle$, $\hat b=\hat B-\langle B\rangle$. Cauchy–Schwarz gives $\langle\hat a^2\rangle\langle\hat b^2\rangle\ge|\langle\hat a\hat b\rangle|^2$. Split $\hat a\hat b=\tfrac12\{\hat a,\hat b\}+\tfrac12[\hat a,\hat b]$; the first part has a real expectation, the second imaginary, so $|\langle\hat a\hat b\rangle|^2\ge\tfrac14|\langle[\hat A,\hat B]\rangle|^2$.</p>
+<h3>Energy and time</h3>
+<p>$\Delta E\,\Delta t\gtrsim\Khb/2$ is different: time is not an operator. It means a state that changes appreciably in time $\Delta t$ must contain energies spread by $\Delta E$. Short-lived particles have broad energy widths for this reason.</p>`],
+deriveTitle:'The Gaussian reaches the minimum',
+derive:[
+ {t:String.raw`Start with a Gaussian packet of width $\sigma$, so that $\Kx=\sigma$:`,m:String.raw`\psi(x)\propto e^{-x^2/4\sigma^2}e^{i\Kk_0x}`},
+ {t:'Take the Fourier transform. A Gaussian transforms into another Gaussian:',m:String.raw`\phi(\Kk)\propto e^{-\sigma^2(\Kk-\Kk_0)^2}`},
+ {t:String.raw`Square it to get the momentum distribution, and compare with a normal distribution $e^{-(\Kk-\Kk_0)^2/2\sigma_k^2}$:`,m:String.raw`|\phi(\Kk)|^2\propto e^{-2\sigma^2(\Kk-\Kk_0)^2}\quad\Rightarrow\quad\sigma_k=\frac{1}{2\sigma}`},
+ {t:String.raw`Your turn. With $p=\Khb\Kk$, what is $\Kp$?`,q:{o:['$\\hbar/(2\\sigma)$','$\\hbar\\sigma$','$2\\hbar/\\sigma$'],a:0,ok:'Right: $\\Delta p=\\hbar\\sigma_k=\\hbar/2\\sigma$.',no:'Not quite. Multiply $\\sigma_k=1/(2\\sigma)$ by $\\hbar$.'}},
+ {t:'Multiply the two spreads. The widths cancel and leave the bound exactly:',m:String.raw`\Kx\,\Kp=\sigma\cdot\frac{\Khb}{2\sigma}=\frac{\Khb}{2}`}],
+myths:[
+ ['"Uncertainty comes from disturbing the particle when you measure it"','That was Heisenberg\'s first picture (the microscope), but the relation holds for the state itself, before any measurement. It is a property of waves.'],
+ ['"We just can\'t know the exact position and momentum"','In standard quantum mechanics the particle doesn\'t have both sharp values to be known. Bell\'s theorem (Station 18) makes simple hidden-value stories very hard to sustain.'],
+ ['"You can never measure position precisely"','You can measure position as precisely as you like. The cost is that momentum becomes correspondingly spread for subsequent measurements.']],
+quiz:[
+ {q:'You make a wave packet three times narrower. Its momentum spread…',o:['becomes three times smaller','becomes at least three times larger','is unchanged'],a:1,e:'$\\Delta p\\ge\\hbar/(2\\Delta x)$.'},
+ {q:'Which state has the smallest possible $\\Delta x\\,\\Delta p$?',o:['A Gaussian packet','A square-shaped packet','A plane wave'],a:0,e:'Gaussians saturate the bound, $\\hbar/2$.'},
+ {q:'What commutator is behind the position–momentum relation?',o:['$[\\hat x,\\hat p]=0$','$[\\hat x,\\hat p]=i\\hbar$','$[\\hat x,\\hat p]=\\hbar/2$'],a:1,e:'Robertson\'s relation gives $\\frac12|i\\hbar|=\\hbar/2$.'},
+ {q:'A plane wave $e^{ikx}$ has…',o:['definite momentum and completely spread position','definite position','both sharp'],a:0,e:'One wavenumber means one momentum, spread over all of space.'},
+ {q:'A free packet evolves. Its $\\Delta x\\,\\Delta p$…',o:['can grow above the minimum','must fall below $\\hbar/2$','stays fixed'],a:0,e:'$\\Delta p$ is constant for a free particle but $\\Delta x$ grows as it spreads.'}]
+});
+</script>
+</body>
+</html>
