@@ -147,7 +147,7 @@ QO.station=function(cfg){
    <canvas id="plot" aria-hidden="true" style="height:${ph}px"${ph?'':' hidden'}></canvas>
    <div class="cap"><svg class="phi" viewBox="0 0 120 150" aria-hidden="true"><use href="#phiArt"/></svg><span id="capText" aria-live="polite">Press Start the tour in the guide to begin.</span></div>
    <div class="chips"><span class="chip" id="chip"></span><span class="chip" id="hlChip" hidden></span></div>
-   ${cfg.plotLabel?`<span class="plotlab" style="bottom:${ph-18}px">${esc(cfg.plotLabel)}</span>`:''}
+   ${cfg.plotLabel?`<span class="plotlab" style="bottom:${ph+8}px">${esc(cfg.plotLabel)}</span>`:''}
    <span class="hint" style="bottom:${ph+8}px">Drag to orbit, double-click to reset</span>
    <div id="glfail" hidden>The 3D view needs WebGL and couldn't start in this browser. The guide, maths and quiz still work.</div>
   </div>

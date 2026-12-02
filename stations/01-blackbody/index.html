@@ -65,8 +65,8 @@ sim(T,scene,S){
   plot(g,W,H){const L=60,Rr=W-14,top=24,base=H-26,x=nm=>L+(nm/3000)*(Rr-L),pk=2.898e6/P.T,mx=planck(pk,P.T),y=v=>base-Math.min(1.25,v)*(base-top)/1.25;
    for(let nm=380;nm<750;nm+=4){g.fillStyle=QO.nmColor(nm);g.fillRect(x(nm),base+2,x(nm+4)-x(nm)+.5,7);}
    QO.line(g,[[L,base],[Rr,base]],'#3a4680',1);for(let nm=0;nm<=3000;nm+=500)QO.txt(g,nm+(nm?'':' nm'),x(nm),base+18,'#a3aed0','center');
-   QO.txt(g,'UV',x(170),base+18,'#c9b8ff','center');QO.txt(g,'infrared',x(1900),top-10,'#8a6a6a','center');
-   if(P.show==='both'){const pts=[];for(let nm=60;nm<=3000;nm+=10){const xx=HCK/(nm*P.T);pts.push([x(nm),y(planck(nm,P.T)*(Math.exp(Math.min(xx,700))-1)/xx/mx)]);}QO.line(g,pts,'#bba8ff',1.6,[5,4]);QO.txt(g,'classical: heads to infinity',x(320),top+4,'#bba8ff');}
+   QO.txt(g,'UV',x(170),base+18,'#c9b8ff','center');if(P.show!=='both')QO.txt(g,'infrared',x(1900),top-10,'#8a6a6a','center');
+   if(P.show==='both'){const pts=[];for(let nm=60;nm<=3000;nm+=10){const xx=HCK/(nm*P.T);pts.push([x(nm),y(planck(nm,P.T)*(Math.exp(Math.min(xx,700))-1)/xx/mx)]);}QO.line(g,pts,'#bba8ff',1.6,[5,4]);QO.txt(g,'dashed: classical prediction',Rr,top-10,'#bba8ff','right');}
    const pts=[];for(let nm=20;nm<=3000;nm+=8)pts.push([x(nm),y(planck(nm,P.T)/mx)]);
    g.beginPath();g.moveTo(L,base);pts.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(Rr,base);g.closePath();g.fillStyle='rgba(255,209,102,.14)';g.fill();QO.line(g,pts,'#ffd166',2);
    const on=S.hl==='l';QO.line(g,[[x(pk),base],[x(pk),y(1)-4]],on?'#ff6e5a':'rgba(255,110,90,.7)',on?2.5:1.2,on?[]:[3,3]);QO.txt(g,`peak ${pk.toFixed(0)} nm`,Math.min(x(pk)+6,Rr-90),y(1)-8,'#ff6e5a');}};
