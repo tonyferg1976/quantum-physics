@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+function rig(T,scene){const R={};
+ const src=new T.Mesh(new T.SphereGeometry(.35,24,16),new T.MeshBasicMaterial({color:0xffd166}));scene.add(src);const sl=QO.label(T,'pair source','#ffe08a',.42);sl.position.set(0,.9,0);scene.add(sl);
+ scene.add(QO.rod(T,new T.Vector3(-7,0,0),new T.Vector3(7,0,0),.01,0x2a3370));
+ R.det=[-1,1].map(s=>{const g=new T.Group();g.position.set(7.2*s,0,0);const disc=new T.Mesh(new T.CylinderGeometry(1.4,1.4,.2,40),new T.MeshStandardMaterial({color:0x232a5e,metalness:.5,roughness:.4}));disc.rotation.z=Math.PI/2;g.add(disc);
+  const dial=new T.Group();const ar=QO.arrow(T,0xeaf0ff,.06);ar.set(new T.Vector3(0,1.25,0));dial.add(ar);const tail=QO.rod(T,new T.Vector3(0,0,0),new T.Vector3(0,-1.25,0),.04,0x6a76b8);dial.add(tail);dial.position.x=-.15*s;g.add(dial);
+  const lamp=(c,y)=>{const m=new T.Mesh(new T.SphereGeometry(.22,16,12),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.25}));m.position.set(0,y,0);g.add(m);return m;};
+  const lp=lamp(0xff6e5a,2.1),lm=lamp(0x38d9c6,-2.1);const nm=QO.label(T,s<0?'Alice':'Bob','#eaf0ff',.55);nm.position.set(0,2.9,0);g.add(nm);
+  const pl=QO.label(T,'+','#ff9b8a',.5);pl.position.set(0,2.1,.5*-s);g.add(pl);const ml=QO.label(T,'−','#9bf0e4',.5);ml.position.set(0,-2.1,.5*-s);g.add(ml);
+  scene.add(g);return {g,dial,lp,lm,set(a){dial.rotation.x=-a;},flash(o){(o>0?lp:lm).material.opacity=1;}};});
+ R.pairs=[];for(let i=0;i<30;i++){const m=[0,1].map(()=>{const p=new T.Mesh(new T.SphereGeometry(.13,12,8),new T.MeshBasicMaterial({color:0xffe08a}));p.visible=false;scene.add(p);return p;});R.pairs.push({m,on:false,x:0});}
+ R.fire=cb=>{const p=R.pairs.find(q=>!q.on);if(!p){cb();return;}p.on=true;p.x=0;p.cb=cb;p.m.forEach(m=>m.visible=true);};
+ R.step=(dt,v)=>{for(const p of R.pairs){if(!p.on)continue;p.x+=v*dt;p.m[0].position.set(-p.x,0,0);p.m[1].position.set(p.x,0,0);if(p.x>=7){p.on=false;p.m.forEach(m=>m.visible=false);p.cb();}}
+  R.det.forEach(d=>{[d.lp,d.lm].forEach(l=>{if(l.material.opacity>.25)l.material.opacity=Math.max(.25,l.material.opacity-dt*3);});});};
+ return R;}
+function outcome(model,a,b){if(model==='quantum'){const A=Math.random()<.5?1:-1,same=Math.random()<Math.sin((a-b)/2)**2;return [A,same?A:-A];}
+ const l=Math.random()*2*Math.PI,A=Math.cos(a-l)>=0?1:-1,B=Math.cos(b-l)>=0?-1:1;return [A,B];}
+function Eq(d){return -Math.cos(d);}function Ec(d){d=Math.abs(((d%(2*Math.PI))+3*Math.PI)%(2*Math.PI)-Math.PI);return -1+2*d/Math.PI;}
+QO.station({
+slug:'entanglement',
+lede:'Make two particles in one shared quantum state and send them far apart. Each result on its own is a coin toss, yet the two are linked more tightly than any classical recipe allows.',
+sceneLabel:'A source sending entangled particle pairs to two distant detectors',
+params:{a:0,b:60,model:'quantum'},
+sym:{
+ a:{tex:'a',c:'#ff6e5a',name:'Alice\'s angle',tip:P=>`Alice measures at ${P.a}°`},
+ b:{tex:'b',c:'#38d9c6',name:'Bob\'s angle',tip:P=>`Bob measures at ${P.b}°`},
+ E:{tex:'E(a,b)',c:'#ffd166',name:'correlation',tip:P=>`Quantum E = −cos(a − b) = ${(-Math.cos((P.a-P.b)*Math.PI/180)).toFixed(3)}`},
+ Psi:{tex:'|\\Psi^-\\rangle',c:'#bba8ff',name:'singlet state',tip:()=>'(|↑↓⟩ − |↓↑⟩)/√2'}},
+controls:[
+ {k:'a',sym:'a',label:'Alice\'s detector angle',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'b',sym:'b',label:'Bob\'s detector angle',min:0,max:180,step:1,fmt:v=>v+'°'}],
+buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'fast',label:'Send 1000 pairs',on:S=>S.fast(1000)},{id:'clr',label:'Reset tally',on:S=>S.reset()}],
+modes:{k:'model',label:'Source',opts:[['quantum','Entangled pairs'],['classical','Classical correlated pairs']]},
+note:'"Classical correlated pairs" share a hidden random direction set at the source, the best local recipe for copying quantum results. Each detector lamp shows its own result, + or −.',
+plotH:118,plotLabel:'Correlation E against the angle between detectors',
+camera:{az:.02,el:.3,r:16,target:[0,.4,0]},
+sim(T,scene,S){
+ const P=S.P,R=rig(T,scene);let run=true,acc=0,pend=0,n=0,sum=0,same=0,ct=0;
+ const rad=v=>v*Math.PI/180;
+ function tally(o){n++;sum+=o[0]*o[1];if(o[0]===o[1])same++;}
+ function aim(){R.det[0].set(rad(P.a));R.det[1].set(rad(P.b));}
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.fast=k=>{pend+=k;};S.reset=()=>{n=sum=same=0;S.dirty();chip();};
+ const chip=()=>S.chip(n?`${n} pairs: same result ${(same/n*100).toFixed(1)}% of the time, E = ${(sum/n).toFixed(3)}`:'Press Run or Send to start');
+ aim();chip();
+ return {
+  param(){aim();S.reset();},
+  update(dt){if(run){acc+=dt*4;while(acc>=1){acc--;R.fire(()=>{const o=outcome(P.model,rad(P.a),rad(P.b));R.det[0].flash(o[0]);R.det[1].flash(o[1]);tally(o);S.dirty();});}}
+   if(pend>0){const k=Math.min(pend,40);pend-=k;for(let i=0;i<k;i++)tally(outcome(P.model,rad(P.a),rad(P.b)));S.dirty();}
+   R.step(dt,9);ct+=dt;if(ct>.3){ct=0;chip();}},
+  plot(g,W,H){const L=40,Rr=W-14,top=14,base=H-18,X=d=>L+d/180*(Rr-L),Y=e=>top+(1-(e+1)/2)*(base-top);
+   QO.line(g,[[L,Y(0)],[Rr,Y(0)]],'#2a3370');QO.txt(g,'+1',L-6,Y(1),'#a3aed0','right');QO.txt(g,'0',L-6,Y(0),'#a3aed0','right');QO.txt(g,'−1',L-6,Y(-1),'#a3aed0','right');
+   for(let d=0;d<=180;d+=45)QO.txt(g,d+'°',X(d),base+10,'#a3aed0','center');
+   const q=[],c=[];for(let d=0;d<=180;d+=2){q.push([X(d),Y(Eq(rad(d)))]);c.push([X(d),Y(Ec(rad(d)))]);}QO.line(g,c,'#bba8ff',1.6,[5,4]);QO.line(g,q,'#ff6e5a',2);
+   QO.txt(g,'quantum −cos(a−b)',X(120),Y(Eq(rad(120)))-14,'#ff6e5a');QO.txt(g,'best classical',X(40),Y(Ec(rad(40)))+14,'#bba8ff');
+   const d=Math.abs(P.a-P.b);if(n){const e=sum/n,er=Math.sqrt(Math.max(0,1-e*e)/n);QO.line(g,[[X(d),Y(e+er)],[X(d),Y(e-er)]],'#ffd166',2);g.fillStyle='#ffd166';g.beginPath();g.arc(X(d),Y(e),5,0,7);g.fill();}
+   else{g.strokeStyle='#ffd166';g.beginPath();g.arc(X(d),Y(P.model==='quantum'?Eq(rad(d)):Ec(rad(d))),5,0,7);g.stroke();}}};
+},
+live:P=>{const d=(P.a-P.b)*Math.PI/180;return {eq:(-Math.cos(d)).toFixed(3),ec:Ec(d).toFixed(3),ps:(Math.sin(d/2)**2*100).toFixed(1)+'%',d:Math.abs(P.a-P.b)+'°'};},
+tour:[
+ {s:'Welcome to Station 17. The source in the middle makes pairs of particles in one shared spin state, called the singlet, and fires one to Alice and one to Bob. Each measures spin along a direction of their choosing.',a:S=>{S.set('model','quantum');S.set('a',0);S.set('b',0);}},
+ {s:'Watch Alice\'s lamp alone. Plus, minus, minus, plus: completely random, fifty-fifty. Bob\'s lamp on its own is just as random.'},
+ {s:'But compare them. With both detectors at the same angle, the results are always opposite. Every single time. The correlation is minus one.',a:S=>S.fast(500)},
+ {s:'Now turn Bob\'s detector. As the angle between them grows, the agreement changes smoothly, following minus cos of the angle.',a:S=>{S.set('b',60);S.fast(1000);}},
+ {s:'Could the pairs simply carry matching instructions from the source? Switch to classical correlated pairs. They match quantum mechanics at zero, ninety and a hundred and eighty degrees, but not in between.',a:S=>{S.set('model','classical');S.fast(1000);}},
+ {s:'That gap is the doorway to Bell\'s theorem, next station. And note: nothing Alice does changes Bob\'s own fifty-fifty statistics, so no message can be sent this way.',a:S=>{S.set('model','quantum');S.ping('maths');}}],
+maths:[String.raw`
+<h3>One state for two particles</h3>
+$$\KPsi=\frac{1}{\sqrt2}\Big(|{\uparrow}\rangle_A|{\downarrow}\rangle_B-|{\downarrow}\rangle_A|{\uparrow}\rangle_B\Big)$$
+<p>Neither particle has a spin direction of its own, but together they have total spin zero. Measured along directions $\Ka$ and $\Kb$, the average of the product of the results ($\pm1$ each) is</p>
+$$\KE=-\cos(\Ka-\Kb)$$
+<div class="live">At <b data-live="d"></b> apart: quantum $\KE$ = <b data-live="eq"></b>, the best classical recipe gives <b data-live="ec"></b>. The results agree <b data-live="ps"></b> of the time.</div>`,
+String.raw`
+<h3>Why the singlet gives −cos</h3>
+<p>The singlet is rotationally invariant: it has the same form along any axis. So measuring Alice along $\Ka$ and getting $+$ leaves Bob's particle in the "$-$" state along $\Ka$. Bob then measures along $\Kb$; by the Stern–Gerlach rule (Station 15):</p>
+$$P(\text{same})=\sin^2\frac{\Ka-\Kb}{2},\qquad P(\text{opposite})=\cos^2\frac{\Ka-\Kb}{2}$$
+$$\KE=P(\text{same})-P(\text{opposite})=-\cos(\Ka-\Kb)$$
+<h3>Not a product</h3>
+<p>A state is entangled if it can't be written as $|\phi\rangle_A\otimes|\chi\rangle_B$. Try: $(\alpha|{\uparrow}\rangle+\beta|{\downarrow}\rangle)(\gamma|{\uparrow}\rangle+\delta|{\downarrow}\rangle)$ would need $\alpha\gamma=0$ and $\beta\delta=0$ but $\alpha\delta\ne0$ and $\beta\gamma\ne0$. Impossible.</p>`,
+String.raw`
+<h3>Reduced states are completely mixed</h3>
+<p>Trace out Bob and Alice's particle alone is</p>
+$$\rho_A=\mathrm{Tr}_B\,|\KPsi\rangle\langle\KPsi|=\tfrac12 I$$
+<p>the centre of the Bloch sphere: maximal ignorance. All the information is in the correlations. This is why entanglement is a resource for quantum computing and cryptography.</p>
+<h3>No signalling</h3>
+<p>Whatever angle Alice chooses, and whether or not she measures, Bob's own probabilities stay $\tfrac12,\tfrac12$. The correlations only appear when the two lists of results are brought together by ordinary communication.</p>
+<h3>Entanglement entropy</h3>
+<p>For a pure two-part state, the entropy of either part, $S=-\mathrm{Tr}\,\rho_A\log_2\rho_A$, measures entanglement. The singlet has $S=1$ bit, the maximum for two qubits.</p>`],
+deriveTitle:'Same angle, always opposite',
+derive:[
+ {t:String.raw`Both detectors measure along $z$. The singlet contains only two possibilities, each with amplitude $\pm1/\sqrt2$:`,m:String.raw`\KPsi=\tfrac{1}{\sqrt2}\big(|{\uparrow\downarrow}\rangle-|{\downarrow\uparrow}\rangle\big)`},
+ {t:'The probability that Alice gets up and Bob gets down:',m:String.raw`P(\uparrow,\downarrow)=\left|\tfrac{1}{\sqrt2}\right|^2=\tfrac12`},
+ {t:'Your turn. What is the probability that both get up?',q:{o:['0','½','¼'],a:0,ok:'Right. $|{\\uparrow\\uparrow}\\rangle$ doesn\'t appear in the state at all, so its amplitude is zero.',no:'Not quite. Look for $|{\\uparrow\\uparrow}\\rangle$ in the state. Is it there?'}},
+ {t:'So the results are always opposite and the product is always $-1$:',m:String.raw`\KE(\Ka,\Ka)=-1`},
+ {t:'Yet each side alone gets up half the time. Perfect anticorrelation, with no individual answer decided in advance as far as quantum mechanics is concerned.'}],
+myths:[
+ ['"Entanglement lets you send messages faster than light"','No. Each side\'s results are random 50/50 regardless of the other\'s settings. Correlations only show up when the records are compared, which needs a normal signal.'],
+ ['"It\'s like a pair of gloves: one left, one right"','Gloves are a classical correlation fixed at the source. They match quantum predictions at some angles but not all. Bell\'s theorem (Station 18) makes the difference sharp.'],
+ ['"Measuring one particle physically pushes the other"','No force or signal is involved, and the order of the two measurements can even depend on the observer\'s reference frame. The correlation is a property of the joint state.']],
+quiz:[
+ {q:'Alice and Bob measure the singlet at the same angle. Their results are…',o:['always the same','always opposite','random relative to each other'],a:1,e:'$E=-\\cos0=-1$.'},
+ {q:'Alice looks only at her own results. She sees…',o:['always up','50% up, 50% down','whatever Bob chose'],a:1,e:'Her reduced state is maximally mixed.'},
+ {q:'At 90° apart, the correlation $E$ is…',o:['−1','0','+1'],a:1,e:'$-\\cos90^\\circ=0$.'},
+ {q:'Can entanglement be used to send a message instantly?',o:['Yes','No'],a:1,e:'Each side\'s statistics are independent of the other\'s settings.'},
+ {q:'Which state is entangled?',o:['$|{\\uparrow}\\rangle|{\\downarrow}\\rangle$','$\\tfrac{1}{\\sqrt2}(|{\\uparrow\\downarrow}\\rangle-|{\\downarrow\\uparrow}\\rangle)$','$|{\\uparrow}\\rangle|{\\uparrow}\\rangle$'],a:1,e:'It can\'t be written as a product of single-particle states.'}]
+});
+</script>
+</body>
+</html>

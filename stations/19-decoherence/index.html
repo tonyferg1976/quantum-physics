@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'decoherence',
+lede:'Why don\'t we see cats in superposition? Because no system is truly alone. Tiny random kicks from the environment scramble a superposition\'s phase, and quantum behaviour fades into classical.',
+sceneLabel:'A Bloch sphere where many randomly kicked copies of a qubit spread out and their average shrinks',
+params:{g:.3,w:.8,G1:0,show:'both'},
+sym:{
+ rho:{tex:'\\rho_{01}',c:'#ffd166',name:'coherence',tip:()=>'Off-diagonal element of the density matrix: the "quantumness"'},
+ g:{tex:'\\gamma',c:'#ff6e5a',name:'dephasing rate',tip:P=>`γ = ${P.g.toFixed(2)} per second`},
+ Ttwo:{tex:'T_2',c:'#38d9c6',name:'coherence time',tip:P=>`T₂ = ${(1/(P.g+P.G1/2||1e-9)).toFixed(2)} s`},
+ Tone:{tex:'T_1',c:'#bba8ff',name:'relaxation time',tip:P=>P.G1?`T₁ = ${(1/P.G1).toFixed(2)} s`:'No energy relaxation'}},
+controls:[
+ {k:'g',sym:'g',label:'coupling to the environment',min:0,max:1.5,step:.01,fmt:v=>v.toFixed(2)+' /s'},
+ {k:'G1',sym:'Tone',label:'energy relaxation rate',min:0,max:1,step:.01,fmt:v=>v.toFixed(2)+' /s'},
+ {k:'w',label:'Precession rate ω',color:'#eaf0ff',min:0,max:2,step:.01,fmt:v=>v.toFixed(2)+' rad/s'}],
+buttons:[{id:'re',label:'Prepare |+⟩ again',hot:true,on:S=>S.prep()},{id:'run',label:'Pause',on:S=>S.toggle()}],
+modes:{k:'show',label:'Show',opts:[['both','Copies and average'],['avg','Average only']]},
+note:'Each faint arrow is one copy of the qubit feeling its own random environment. The gold arrow is their average: the density matrix. Its length is how much quantum coherence survives.',
+plotH:110,plotLabel:'Coherence |ρ₀₁| (gold) and excited population ρ₁₁ (lilac) over time',
+camera:{az:.6,el:.35,r:10.5,target:[0,0,0],grid:false},
+sim(T,scene,S){
+ const P=S.P,B=QO.bloch(T,3);scene.add(B);const V=B.V,M=48,tr=[];
+ for(let i=0;i<M;i++){const a=QO.arrow(T,0x9bf0e4,.025);a.mat.opacity=.35;scene.add(a);tr.push({a,ph:0});}
+ let t=0,run=true,z=0,hist=[],acc=0;
+ function prep(){t=0;z=0;tr.forEach(q=>q.ph=0);hist=[];S.dirty();}
+ S.prep=prep;S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};
+ prep();
+ const chip=c=>S.chip(`t = ${t.toFixed(1)} s: coherence ${(c*100).toFixed(0)}% of its starting value`);
+ return {
+  param(k){if(k==='show')tr.forEach(q=>q.a.visible=P.show==='both');},
+  update(dt){if(!run)return;t+=dt;const s=Math.sqrt(2*P.g*dt),dz=Math.exp(-P.G1*dt);
+   // amplitude damping towards |0> (north): z -> 1-(1-z)e^{-G1 dt}; transverse shrinks by e^{-G1 dt/2}
+   z=1-(1-z)*dz;const perp=Math.exp(-P.G1*t/2);
+   let mx=0,my=0;tr.forEach(q=>{q.ph+=P.w*dt+s*QO.gauss();const x=perp*Math.cos(q.ph),y=perp*Math.sin(q.ph);mx+=x;my+=y;q.a.set(V(x,y,z).multiplyScalar(3));});
+   mx/=M;my/=M;B.set(mx,my,z);const c=Math.hypot(mx,my);acc+=dt;if(acc>.05){acc=0;hist.push([t,c/2,(1-z)/2]);if(hist.length>600)hist.shift();S.dirty();chip(c);}},
+  plot(g,W,H){const L=40,Rr=W-14,top=14,base=H-18,tm=Math.max(8,t),X=x=>L+x/tm*(Rr-L),Y=v=>base-v/.5*(base-top);
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.txt(g,'½',L-6,Y(.5),'#a3aed0','right');QO.txt(g,'0',L-6,base,'#a3aed0','right');QO.txt(g,'time (s) →',Rr,base+10,'#a3aed0','right');
+   const T2=1/((P.g+P.G1/2)||1e-9),th=[];for(let i=0;i<=100;i++){const x=tm*i/100;th.push([X(x),Y(.5*Math.exp(-x/T2))]);}QO.line(g,th,'rgba(255,209,102,.5)',1.4,[4,4]);
+   if(hist.length>1){QO.line(g,hist.map(h=>[X(h[0]),Y(h[1])]),'#ffd166',2);QO.line(g,hist.map(h=>[X(h[0]),Y(h[2])]),'#bba8ff',1.6);}
+   QO.txt(g,'dashed: e^(−t/T₂)',Rr,top,'#ffd166','right');}};
+},
+live:P=>{const T2=1/((P.g+P.G1/2)||1e-9);return {T2:isFinite(T2)&&T2<1e6?T2.toFixed(2)+' s':'infinite',T1:P.G1?(1/P.G1).toFixed(2)+' s':'infinite'};},
+tour:[
+ {s:'Welcome to Station 19. A superposition is delicate. Here is a qubit prepared in the plus state on the equator, precessing gently around the sphere.',a:S=>{S.set('g',0);S.set('G1',0);S.set('w',.8);S.set('show','both');S.prep();}},
+ {s:'Each faint arrow is one copy of this qubit. With no environment they all move together, and the average, in gold, stays on the surface: a pure quantum state.'},
+ {s:'Now couple it to an environment. Every copy gets tiny random kicks to its phase. The copies fan out around the equator.',a:S=>{S.set('g',.3);S.prep();}},
+ {s:'Watch the gold average. It shrinks towards the axis. The superposition hasn\'t been measured, but its phase information has leaked away. That is decoherence.'},
+ {s:'Now add energy relaxation too. The copies also drift up to the ground state at the north pole, like an excited atom emitting light.',a:S=>{S.set('G1',.4);S.prep();}},
+ {s:'A dust grain in air is kicked by countless molecules every instant, so its superpositions decohere almost immediately. That is why the everyday world looks classical, and why quantum computers must be so well isolated. Open the maths tab.',a:S=>{S.set('G1',0);S.ping('maths');}}],
+maths:[String.raw`
+<h3>Quantumness lives off the diagonal</h3>
+<p>The density matrix of a qubit is</p>
+$$\rho=\begin{pmatrix}|\alpha|^2&\alpha\beta^*\\\alpha^*\beta&|\beta|^2\end{pmatrix}$$
+<p>The diagonal holds the probabilities. The off-diagonal coherence $\Krho$ is what makes interference possible. Decoherence makes it decay:</p>
+$$|\Krho(t)|=|\Krho(0)|\,e^{-t/\KTtwo},\qquad \frac{1}{\KTtwo}=\Kg+\frac{1}{2\KTone}$$
+<div class="live">For your settings $\KTtwo$ = <b data-live="T2"></b> and $\KTone$ = <b data-live="T1"></b>.</div>`,
+String.raw`
+<h3>Averaging random phases</h3>
+<p>If each copy's phase picks up a random offset $\delta\varphi$, the average coherence is $\Krho\propto\langle e^{i\delta\varphi}\rangle$. For Gaussian noise with variance $\sigma^2$ this is $e^{-\sigma^2/2}$. A random walk has $\sigma^2=2\Kg t$, so the coherence decays as $e^{-\Kg t}$, as the derivation below shows.</p>
+<h3>Which-path information again</h3>
+<p>In the double slit (Station 5), the environment plays the detector's role. Each stray photon or air molecule that scatters off the particle carries away a little which-path information, and the overlap $\langle E_1|E_2\rangle$ of the environment's states multiplies the fringes.</p>`,
+String.raw`
+<h3>The Lindblad equation</h3>
+<p>The density matrix of an open system evolves as</p>
+$$\dot\rho=-\frac{i}{\hbar}[\hat H,\rho]+\sum_k\left(L_k\rho L_k^\dagger-\tfrac12\{L_k^\dagger L_k,\rho\}\right)$$
+<p>Pure dephasing uses $L=\sqrt{\Kg/2}\,\sigma_z$, which damps $\Krho$ at rate $\Kg$ and leaves populations alone. Energy relaxation uses $L=\sqrt{1/\KTone}\,\sigma_-$, which empties the excited state.</p>
+<h3>Pointer states</h3>
+<p>The environment doesn't scramble every basis equally. States robust to the coupling (for large objects, roughly states of definite position) survive and are what we perceive as classical. This is Zurek's einselection.</p>
+<h3>Decoherence is not collapse</h3>
+<p>Decoherence explains why interference between outcomes becomes unobservable, turning a superposition into what looks like a classical mixture. It does not by itself explain why one particular outcome occurs. That remains the measurement problem (Station 11).</p>
+<h3>Engineering against it</h3>
+<p>Today's superconducting qubits keep coherence for roughly tens to hundreds of microseconds. Quantum error correction spreads one logical qubit across many physical ones so errors can be detected and undone.</p>`],
+deriveTitle:'Why coherence decays exponentially',
+derive:[
+ {t:String.raw`Each copy of the qubit has its phase shifted by a random amount $\delta\varphi$, so its coherence picks up a factor $e^{i\delta\varphi}$. The density matrix is the average over copies:`,m:String.raw`\Krho(t)=\Krho(0)\,\langle e^{i\delta\varphi}\rangle`},
+ {t:'Many small independent kicks add up to a Gaussian, with variance growing in time:',m:String.raw`\delta\varphi\sim\mathcal N(0,\sigma^2),\qquad\sigma^2=2\Kg t`},
+ {t:String.raw`The average of $e^{i\delta\varphi}$ over a Gaussian is a standard result (its characteristic function):`,m:String.raw`\langle e^{i\delta\varphi}\rangle=e^{-\sigma^2/2}`},
+ {t:String.raw`Your turn. Substitute $\sigma^2=2\Kg t$. How does the coherence decay?`,q:{o:['$e^{-\\gamma t}$','$e^{-2\\gamma t}$','$1-\\gamma t$ for all times'],a:0,ok:'Right: $e^{-2\\gamma t/2}=e^{-\\gamma t}$, so $T_2=1/\\gamma$ for pure dephasing.',no:'Not quite. Halve the variance $2\\gamma t$ and put it in the exponent.'}},
+ {t:'Every single copy stays a pure state on the surface. Only the average shrinks. Decoherence is about losing track of the phase, not about the qubit changing its nature.',m:String.raw`|\Krho(t)|=|\Krho(0)|\,e^{-\Kg t}`}],
+myths:[
+ ['"Decoherence is the same as measurement collapse"','Decoherence explains why superpositions of macroscopic outcomes stop interfering. It doesn\'t select one outcome. The two ideas complement each other.'],
+ ['"A decohered qubit has lost energy"','Pure dephasing costs no energy at all: populations stay put and only the phase relation is lost. Energy relaxation ($T_1$) is a separate process.'],
+ ['"Big things aren\'t quantum"','Large objects obey quantum mechanics too, but they couple so strongly to their surroundings that coherence vanishes almost instantly. Carefully isolated systems such as superconducting circuits or levitated nanoparticles show quantum effects at surprisingly large scales.']],
+quiz:[
+ {q:'Which part of the density matrix does decoherence destroy?',o:['The diagonal probabilities','The off-diagonal coherences','Both equally'],a:1,e:'Pure dephasing kills $\\rho_{01}$ and leaves populations untouched.'},
+ {q:'On the Bloch sphere, a decohering state moves…',o:['inwards towards the axis','outwards beyond the surface','nowhere'],a:0,e:'Its average Bloch vector shrinks; mixed states lie inside.'},
+ {q:'Doubling the dephasing rate $\\gamma$ makes $T_2$…',o:['twice as long','half as long','unchanged'],a:1,e:'$T_2=1/\\gamma$ for pure dephasing.'},
+ {q:'Why do everyday objects look classical?',o:['They are too heavy for quantum mechanics','Their environment decoheres superpositions almost instantly','They have no wave function'],a:1,e:'Constant interaction with air and light removes coherence.'},
+ {q:'Does decoherence explain which outcome you see?',o:['Yes','No'],a:1,e:'It explains why outcomes stop interfering, not why one is selected.'}]
+});
+</script>
+</body>
+</html>

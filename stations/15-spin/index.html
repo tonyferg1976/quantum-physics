@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'spin',
+short:'Spin and Stern–Gerlach',
+lede:'Send silver atoms through a lopsided magnet. Classically their tiny magnets should point every which way and smear into a band. Instead the beam splits cleanly in two.',
+sceneLabel:'Silver atoms passing through Stern–Gerlach magnets and landing on a screen',
+params:{setup:'one',th:90,model:'quantum'},
+sym:{
+ Sz:{tex:'S_z',c:'#38d9c6',name:'spin along the field',tip:()=>'S_z = +ħ/2 or −ħ/2, nothing in between'},
+ th:{tex:'\\theta',c:'#ffd166',name:'second magnet angle',tip:P=>`θ = ${P.th}°: P(+) = cos²(θ/2) = ${(Math.cos(P.th*Math.PI/360)**2).toFixed(3)}`},
+ mu:{tex:'\\mu',c:'#ff6e5a',name:'magnetic moment',tip:()=>'Each atom is a tiny magnet'},
+ B:{tex:'\\partial B_z/\\partial z',c:'#bba8ff',name:'field gradient',tip:()=>'The uneven field pushes up or down depending on μ_z'}},
+controls:[
+ {k:'setup',label:'Apparatus',type:'select',opts:[['one','One magnet'],['two','Keep "up", then a second magnet at angle θ']]},
+ {k:'th',sym:'th',label:'second magnet angle',min:0,max:180,step:1,fmt:v=>v+'°'}],
+buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'fast',label:'Send 400',on:S=>S.burst(400)},{id:'clr',label:'Clear screen',on:S=>S.clear()}],
+modes:{k:'model',label:'Prediction',opts:[['quantum','Quantum'],['classical','Classical']]},
+note:'Silver has one unpaired electron, so the whole atom behaves like a single spin-½ magnet. The real 1922 experiment by Otto Stern and Walther Gerlach saw exactly two marks.',
+plotH:100,plotLabel:'Hits along the last magnet\'s axis',
+camera:{az:.62,el:.3,r:16,target:[0,.6,0]},
+sim(T,scene,S){
+ const P=S.P,sp=7,NB=40,bins=new Array(NB).fill(0);let run=true,burst=0,acc=0,nh=0;
+ const oven=new T.Mesh(new T.CylinderGeometry(.6,.6,1.4,24),new T.MeshStandardMaterial({color:0x5a4a3a,metalness:.4,roughness:.5,emissive:0x301008}));oven.rotation.z=Math.PI/2;oven.position.set(-10,0,0);scene.add(oven);
+ const ol=QO.label(T,'oven','#a3aed0',.45);ol.position.set(-10,1.1,0);scene.add(ol);
+ function magnet(){const g=new T.Group(),mN=new T.MeshStandardMaterial({color:0xc0453a,metalness:.4,roughness:.4}),mS=new T.MeshStandardMaterial({color:0x3a5ac0,metalness:.4,roughness:.4});
+  const top=new T.Mesh(new T.CylinderGeometry(.05,.8,1.2,4,1),mN);top.rotation.z=Math.PI/2;top.rotation.y=Math.PI/4;top.scale.set(1,3,1);
+  const tb=new T.Mesh(new T.BoxGeometry(3,1,1.4),mN);tb.position.y=1.15;const bb=new T.Mesh(new T.BoxGeometry(3,.7,1.4),mS);bb.position.y=-.95;
+  const tip=new T.Mesh(new T.ConeGeometry(.35,.6,4),mN);tip.rotation.z=Math.PI;tip.position.y=.45;tip.scale.set(1,1,1);const tipL=new T.Mesh(new T.BoxGeometry(3,.12,.25),mN);tipL.position.y=.6;
+  const ch=new T.Mesh(new T.BoxGeometry(3,.12,1.4),mS);ch.position.y=-.55;g.add(tb,bb,tipL,ch);const n=QO.label(T,'N','#ffb4a8',.4);n.position.set(0,1.9,0);const s=QO.label(T,'S','#a8b8ff',.4);s.position.set(0,-1.6,0);g.add(n,s);return g;}
+ const M1=magnet();M1.position.set(-3.5,0,0);scene.add(M1);const M2=magnet();M2.position.set(3.5,0,0);scene.add(M2);
+ const stop=new T.Mesh(new T.BoxGeometry(.15,.8,1),new T.MeshStandardMaterial({color:0x222844}));stop.position.set(0,-.45,0);scene.add(stop);
+ const scr=new T.Mesh(new T.BoxGeometry(.1,5,5),new T.MeshStandardMaterial({color:0x10153a,emissive:0x0a0e26}));scr.position.set(9.6,0,0);scene.add(scr);
+ const MAXH=4000,hp=new Float32Array(MAXH*3),hg=new T.BufferGeometry();hg.setAttribute('position',new T.BufferAttribute(hp,3));hg.setDrawRange(0,0);
+ scene.add(new T.Points(hg,new T.PointsMaterial({color:0xffd166,size:.08,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false})));
+ const atoms=[];for(let i=0;i<120;i++){const m=new T.Mesh(new T.SphereGeometry(.09,10,8),new T.MeshBasicMaterial({color:0xdfe6ff}));m.visible=false;scene.add(m);atoms.push({m,on:false});}let ai=0;
+ const two=()=>P.setup==='two',ang=()=>P.th*Math.PI/180;
+ const defl=(x,x0,x1,amt)=>x<x0?0:x<x1?amt*((x-x0)/(x1-x0))**2*.5:amt*(.5+(x-x1)/(x1-x0));
+ const A=.35,yb=x=>defl(x,-5,-2,A);
+ function layout(){M2.visible=two();stop.visible=two();M2.rotation.x=ang();M2.position.y=yb(3.5);}
+ function spawn(){const a=atoms[ai=(ai+1)%atoms.length];a.on=true;a.m.visible=true;a.x=-9.3;a.y0=(Math.random()-.5)*.12;a.z0=(Math.random()-.5)*.12;
+  if(P.model==='quantum'){a.s1=Math.random()<.5?1:-1;a.s2=Math.random()<Math.cos(ang()/2)**2?1:-1;}
+  else{const u=Math.random()*2-1,ph=Math.random()*2*Math.PI,s=Math.sqrt(1-u*u);a.m3=[s*Math.cos(ph),s*Math.sin(ph),u];a.s1=u;a.s2=a.m3[2]*Math.cos(ang())+a.m3[1]*Math.sin(ang());}}
+ function posOf(a){let y=a.y0+defl(a.x,-5,-2,A)*a.s1,z=a.z0;if(two()){const d2=defl(a.x,2,5,A)*a.s2;y+=d2*Math.cos(ang());z+=d2*Math.sin(ang());}return [y,z];}
+ function land(a){const [y,z]=posOf(a);if(nh<MAXH){hp[nh*3]=9.53;hp[nh*3+1]=y;hp[nh*3+2]=z;nh++;hg.setDrawRange(0,nh);hg.attributes.position.needsUpdate=true;}
+  const c=two()?(y-yb(9.5))*Math.cos(ang())+z*Math.sin(ang()):y;const b=Math.floor((c+2)/4*NB);if(b>=0&&b<NB)bins[b]++;S.dirty();}
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.burst=n=>{burst+=n;};S.clear=()=>{nh=0;hg.setDrawRange(0,0);bins.fill(0);S.dirty();};
+ layout();
+ return {
+  param(){layout();S.clear();},
+  hl(k){M1.children.forEach(c=>c.material&&c.material.emissive&&c.material.emissive.setHex(k==='B'?0x402060:0));},
+  update(dt){if(run||burst>0){acc+=dt*(burst>0?120:10);while(acc>=1){acc--;if(burst>0)burst--;spawn();}}
+   const v=burst>0?sp*3:sp;for(const a of atoms){if(!a.on)continue;a.x+=v*dt;if(two()&&a.x>-.1&&a.x<.1&&a.s1<0){a.on=false;a.m.visible=false;continue;}
+    if(a.x>=9.5){land(a);a.on=false;a.m.visible=false;continue;}const [y,z]=posOf(a);a.m.position.set(a.x,y,z);}},
+  plot(g,W,H){const L=16,Rr=W-16,top=16,base=H-18,bw=(Rr-L)/NB,mx=Math.max(1,...bins),tot=bins.reduce((a,b)=>a+b,0);
+   g.fillStyle='rgba(255,209,102,.75)';for(let b=0;b<NB;b++){const h=bins[b]/mx*(base-top);g.fillRect(L+b*bw+1,base-h,bw-2,h);}
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.txt(g,'down',L,base+10,'#a3aed0');QO.txt(g,'up',Rr,base+10,'#a3aed0','right');
+   if(P.model==='quantum'){const p=two()?Math.cos(P.th*Math.PI/360)**2:.5;QO.txt(g,`predicted: ${(p*100).toFixed(1)}% up, ${(100-p*100).toFixed(1)}% down`,W/2,top-4,'#eaf0ff','center');}
+   else QO.txt(g,'classical: a continuous smear',W/2,top-4,'#bba8ff','center');
+   if(tot){let up=0;for(let b=NB/2;b<NB;b++)up+=bins[b];QO.txt(g,`measured: ${(up/tot*100).toFixed(1)}% up (${tot} atoms)`,W/2,top+12,'#ffd166','center');}}};
+},
+live:P=>{const p=Math.cos(P.th*Math.PI/360)**2;return {pu:(p*100).toFixed(1)+'%',pd:((1-p)*100).toFixed(1)+'%'};},
+tour:[
+ {s:'Welcome to Station 15. In 1922 Otto Stern and Walther Gerlach fired silver atoms through a magnet with a deliberately uneven field. Each atom is a tiny magnet, so the field pushes it up or down depending on which way it points.',a:S=>{S.set('setup','one');S.set('model','classical');S.clear();S.burst(300);}},
+ {s:'Classically, atoms leave the oven with their magnets pointing every which way. The push varies smoothly, so the screen should show a continuous smear. That\'s this classical prediction.'},
+ {s:'Now the real result. Two separate spots, nothing in between. The magnetic moment along the field can only take two values, up or down. This is spin.',a:S=>{S.set('model','quantum');S.clear();S.burst(300);}},
+ {s:'Next, keep only the up atoms and send them through a second magnet turned sideways by ninety degrees. Do they remember being up?',a:S=>{S.set('setup','two');S.set('th',90);S.clear();S.burst(400);}},
+ {s:'No. They split fifty-fifty again. Being definitely up along z means being completely undecided along x.'},
+ {s:'Turn the second magnet to other angles. The chance of up is cos squared of half the angle. At zero degrees they all stay up; at a hundred and eighty they all go down.',a:S=>{S.set('th',60);S.clear();S.burst(400);}},
+ {s:'Spin is a genuinely quantum kind of angular momentum, with no classical twin. Open the maths tab.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Only two answers</h3>
+<p>Measure an electron's spin along any axis and you get one of two values:</p>
+$$\KSz=+\frac{\hbar}{2}\quad\text{or}\quad\KSz=-\frac{\hbar}{2}$$
+<p>The magnet's uneven field exerts a force proportional to the moment along it, $F_z=\Kmu_z\,\KB$, so the two values make two spots.</p>
+<p>After selecting "up" along $z$, a second magnet at angle $\Kth$ gives</p>
+$$P(\text{up})=\cos^2\frac{\Kth}{2},\qquad P(\text{down})=\sin^2\frac{\Kth}{2}$$
+<div class="live">At your angle: <b data-live="pu"></b> up, <b data-live="pd"></b> down.</div>`,
+String.raw`
+<h3>Spin states as vectors</h3>
+<p>Spin-½ lives in a two-dimensional space. The "up" state along a direction at angle $\Kth$ from $z$ (in the $x$–$z$ plane) is</p>
+$$|{\uparrow_{\Kth}}\rangle=\cos\frac{\Kth}{2}|{\uparrow}\rangle+\sin\frac{\Kth}{2}|{\downarrow}\rangle$$
+<p>This is a point on the Bloch sphere (Station 10). Note the half angle: turning the magnet by 180° gives an orthogonal state.</p>
+<h3>Pauli matrices</h3>
+$$\hat S_i=\frac{\hbar}{2}\sigma_i,\qquad\sigma_x=\begin{pmatrix}0&1\\1&0\end{pmatrix},\ \sigma_y=\begin{pmatrix}0&-i\\i&0\end{pmatrix},\ \sigma_z=\begin{pmatrix}1&0\\0&-1\end{pmatrix}$$
+<p>Each has eigenvalues $\pm1$, and they don't commute: $[\hat S_x,\hat S_y]=i\hbar\hat S_z$. That is why $S_z$ and $S_x$ can't both be definite.</p>`,
+String.raw`
+<h3>A 360° turn is not the identity</h3>
+<p>Rotation by angle $\alpha$ about $\hat n$ acts on spinors as</p>
+$$U(\alpha)=e^{-i\alpha\,\hat n\cdot\vec\sigma/2}=\cos\frac\alpha2\,I-i\sin\frac\alpha2\,\hat n\cdot\vec\sigma$$
+<p>so $U(2\pi)=-I$. A full turn flips the sign of the state, and only a 720° turn returns it. Neutron interferometry confirmed this sign change in 1975.</p>
+<h3>Where the moment comes from</h3>
+<p>The electron's moment is $\vec\Kmu=-g\,\frac{e}{2m_e}\vec S$ with $g\approx2.0023$. Dirac's relativistic equation predicts $g=2$ exactly, and the tiny extra is quantum electrodynamics: one of the most precisely confirmed predictions in all of science.</p>
+<h3>Spin and statistics</h3>
+<p>Particles with half-integer spin (electrons, protons, neutrons) are fermions and obey the Pauli exclusion principle (Station 16). Integer-spin particles (photons) are bosons.</p>`],
+deriveTitle:'Derive the cos²(θ/2) rule',
+derive:[
+ {t:'The atoms entering the second magnet have been selected "up" along $z$:',m:String.raw`|\psi\rangle=|{\uparrow}\rangle`},
+ {t:String.raw`The second magnet measures along a direction tilted by $\Kth$. Its "up" state is`,m:String.raw`|{\uparrow_{\Kth}}\rangle=\cos\frac{\Kth}{2}|{\uparrow}\rangle+\sin\frac{\Kth}{2}|{\downarrow}\rangle`},
+ {t:'The Born rule: the probability is the squared overlap of the two states:',m:String.raw`P(\text{up})=|\langle{\uparrow_{\Kth}}|{\uparrow}\rangle|^2`},
+ {t:String.raw`Your turn. Using $\langle{\uparrow}|{\uparrow}\rangle=1$ and $\langle{\downarrow}|{\uparrow}\rangle=0$, what is $P(\text{up})$?`,q:{o:['$\\cos^2(\\theta/2)$','$\\cos^2\\theta$','$\\cos(\\theta/2)$'],a:0,ok:'Right: the overlap is $\\cos(\\theta/2)$, and its square is the probability.',no:'Not quite. The overlap is $\\cos(\\theta/2)$; remember to square it.'}},
+ {t:String.raw`Check the extremes: $\Kth=0$ gives certainty, $\Kth=90^\circ$ gives a coin toss, and $\Kth=180^\circ$ never gives up.`,m:String.raw`P(0^\circ)=1,\quad P(90^\circ)=\tfrac12,\quad P(180^\circ)=0`}],
+myths:[
+ ['"Spin means the electron is a little spinning ball"','A ball the size of the electron would need its surface to move faster than light to produce the measured angular momentum. Spin is intrinsic angular momentum with no classical picture.'],
+ ['"The atoms were already up or down before the magnet"','The second-magnet experiment rules out a simple version of that: atoms selected up along $z$ have no stored answer for $x$. Station 18 rules out the general version.'],
+ ['"A 90° magnet should give 50% because the spin is half-way"','The rule is $\\cos^2(\\theta/2)$, not proportional to angle. At 60° you get 75% up, not 67%.']],
+quiz:[
+ {q:'What did Stern and Gerlach see on their screen?',o:['A continuous smear','Two separate spots','A single central spot'],a:1,e:'The moment along the field took only two values.'},
+ {q:'Atoms selected "up" along $z$ go through a magnet along $x$. They come out…',o:['all up','50% up, 50% down','all down'],a:1,e:'$\\cos^2(45^\\circ)=\\tfrac12$.'},
+ {q:'The second magnet is at 60°. What is P(up)?',o:['50%','67%','75%'],a:2,e:'$\\cos^2(30^\\circ)=0.75$.'},
+ {q:'What are the possible values of $S_z$ for an electron?',o:['$\\pm\\hbar/2$','$0,\\pm\\hbar$','Any value between $-\\hbar$ and $\\hbar$'],a:0,e:'Spin-½ has exactly two values along any axis.'},
+ {q:'Rotating a spin-½ state by 360° multiplies it by…',o:['1','−1','$i$'],a:1,e:'$U(2\\pi)=-I$. Only a 720° turn gives back the same state.'}]
+});
+</script>
+</body>
+</html>

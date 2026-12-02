@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+const GATES={H:{ax:[1/Math.SQRT2,0,1/Math.SQRT2],an:Math.PI,m:[[1/Math.SQRT2,0,1/Math.SQRT2,0],[1/Math.SQRT2,0,-1/Math.SQRT2,0]]},
+ X:{ax:[1,0,0],an:Math.PI,m:[[0,0,1,0],[1,0,0,0]]},Y:{ax:[0,1,0],an:Math.PI,m:[[0,0,0,-1],[0,1,0,0]]},Z:{ax:[0,0,1],an:Math.PI,m:[[1,0,0,0],[0,0,-1,0]]},
+ S:{ax:[0,0,1],an:Math.PI/2,m:[[1,0,0,0],[0,0,0,1]]},T:{ax:[0,0,1],an:Math.PI/4,m:[[1,0,0,0],[0,0,Math.SQRT1_2,Math.SQRT1_2]]}};
+QO.station({
+slug:'qubits',
+short:'Qubits and quantum gates',
+lede:'A qubit is a two-state quantum system you can steer. Quantum gates rotate it around the Bloch sphere, and measurement reads it out. Try to hit the target.',
+sceneLabel:'A Bloch sphere showing a qubit being rotated by quantum gates',
+params:{},
+sym:{
+ a:{tex:'\\alpha',c:'#ff6e5a',name:'amplitude of |0⟩',tip:()=>'P(0) = |α|²'},
+ b:{tex:'\\beta',c:'#38d9c6',name:'amplitude of |1⟩',tip:()=>'P(1) = |β|²'},
+ H:{tex:'H',c:'#ffd166',name:'Hadamard gate',tip:()=>'H: a half-turn about the axis between x and z'},
+ U:{tex:'U',c:'#bba8ff',name:'any gate',tip:()=>'Every gate is a unitary matrix: a rotation of the Bloch sphere'}},
+buttons:['H','X','Y','Z','S','T'].map((g,i)=>({id:g,label:g,hot:i===0,on:S=>S.gate(g)})).concat([{id:'m',label:'Measure',on:S=>S.measure()},{id:'r',label:'Reset to |0⟩',on:S=>S.reset()},{id:'c',label:'New challenge',on:S=>S.challenge()}]),
+note:'Gate buttons apply H, X, Y, Z, S or T. The white ghost arrow is a target state: reach it with as few gates as you can. Measuring collapses the qubit to |0⟩ or |1⟩.',
+plotH:104,plotLabel:'Your circuit so far, and the measurement probabilities',
+camera:{az:.6,el:.35,r:10.5,target:[0,0,0],grid:false},
+sim(T,scene,S){
+ const B=QO.bloch(T,3);scene.add(B);const V=B.V;
+ const ghost=QO.arrow(T,0xffffff,.05);ghost.mat.opacity=.45;scene.add(ghost);
+ let st=[1,0,0,0],anim=null,circ=[],target=null,moves=0,won=false,last='';
+ const bloch=s=>{const [ar,ai,br,bi]=s;return [2*(ar*br+ai*bi),2*(ar*bi-ai*br),ar*ar+ai*ai-br*br-bi*bi];};
+ const apply=(m,s)=>{const [ar,ai,br,bi]=s,mul=(r,c)=>[m[r][c*2],m[r][c*2+1]],f=(r)=>{const [p,q]=mul(r,0),[u,v]=mul(r,1);return [p*ar-q*ai+u*br-v*bi,p*ai+q*ar+u*bi+v*br];};const a=f(0),b=f(1);return [a[0],a[1],b[0],b[1]];};
+ const rot=(v,k,an)=>{const c=Math.cos(an),s=Math.sin(an),d=k[0]*v[0]+k[1]*v[1]+k[2]*v[2],cr=[k[1]*v[2]-k[2]*v[1],k[2]*v[0]-k[0]*v[2],k[0]*v[1]-k[1]*v[0]];return [0,1,2].map(i=>v[i]*c+cr[i]*s+k[i]*d*(1-c));};
+ const fid=()=>{if(!target)return 0;const [ar,ai,br,bi]=st,[cr,ci,dr,di]=target,re=cr*ar+ci*ai+dr*br+di*bi,im=cr*ai-ci*ar+dr*bi-di*br;return re*re+im*im;};
+ function show(v){B.set(v[0],v[1],v[2]);}
+ function chip(){const p0=st[0]**2+st[1]**2;S.chip(target?(won?`Target reached in ${moves} gate${moves===1?'':'s'}!`:`Fidelity with target: ${(fid()*100).toFixed(1)}%, ${moves} gate${moves===1?'':'s'} so far`):`P(0) = ${(p0*100).toFixed(1)}%, P(1) = ${((1-p0)*100).toFixed(1)}%`);S.dirty();}
+ S.gate=g=>{if(anim)return;const G=GATES[g],v0=bloch(st);st=apply(G.m,st);circ.push(g);if(circ.length>16)circ.shift();moves++;last=g;anim={v0,k:G.ax,an:G.an,t:0};if(target&&!won&&fid()>.995)won=true;chip();};
+ S.measure=()=>{if(anim)return;const p0=st[0]**2+st[1]**2,o=Math.random()<p0?0:1;const v0=bloch(st);st=o?[0,0,1,0]:[1,0,0,0];circ.push(o?'M→1':'M→0');if(circ.length>16)circ.shift();anim={v0,v1:bloch(st),t:0,snap:true};chip();};
+ S.reset=()=>{st=[1,0,0,0];circ=[];moves=0;won=false;show(bloch(st));chip();};
+ const TG=[['|1⟩',[0,0,1,0]],['|+⟩',[Math.SQRT1_2,0,Math.SQRT1_2,0]],['|−⟩',[Math.SQRT1_2,0,-Math.SQRT1_2,0]],['|+i⟩',[Math.SQRT1_2,0,0,Math.SQRT1_2]],['|−i⟩',[Math.SQRT1_2,0,0,-Math.SQRT1_2]],['T|+⟩',[Math.SQRT1_2,0,.5,.5]],['HT|+⟩',[(Math.SQRT1_2+.5)/Math.SQRT2,.5/Math.SQRT2,(Math.SQRT1_2-.5)/Math.SQRT2,-.5/Math.SQRT2]]];
+ let ti=-1;S.challenge=()=>{ti=(ti+1)%TG.length;target=TG[ti][1];const n=Math.hypot(...target);target=target.map(x=>x/n);const v=bloch(target);ghost.set(V(v[0],v[1],v[2]).multiplyScalar(3));ghost.visible=true;S.reset();S.tlabel=TG[ti][0];chip();};
+ ghost.visible=false;show(bloch(st));chip();
+ return {
+  update(dt){if(!anim)return;anim.t+=dt/(S.reduce?.01:.6);const f=Math.min(1,anim.t),e=f*f*(3-2*f);
+   if(anim.snap){const v=[0,1,2].map(i=>anim.v0[i]+(anim.v1[i]-anim.v0[i])*e),n=Math.hypot(...v)||1;show(v.map(x=>x/n*Math.min(1,Math.max(.2,n))));}else show(rot(anim.v0,anim.k,anim.an*e));
+   if(f>=1){anim=null;show(bloch(st));}},
+  plot(g,W,H){const top=20,mid=Math.max(W-190,W*.6),y=top+26;QO.line(g,[[14,y],[mid-14,y]],'#8a96d0',1.5);QO.txt(g,'|0⟩',14,y-18,'#a3aed0');
+   const bw=30;let x=44;circ.forEach(c=>{const m=c[0]==='M',w=m?44:bw;if(x+w>mid-14)return;g.fillStyle=m?'#3a1f2a':'#1a2150';g.strokeStyle=m?'#ff9bd2':'#ffd166';g.lineWidth=1.5;g.fillRect(x,y-14,w,28);g.strokeRect(x,y-14,w,28);QO.txt(g,c,x+w/2,y,'#eaf0ff','center',13);x+=w+8;});
+   if(!circ.length)QO.txt(g,'press a gate',44,y,'#a3aed0');
+   if(target)QO.txt(g,`target: ${S.tlabel}${won?'  ✓ reached':''}`,14,y+30,won?'#38d9c6':'#eaf0ff');
+   const p0=st[0]**2+st[1]**2,bx=mid+10,bwid=W-bx-60;[[p0,'P(0)','#ff6e5a'],[1-p0,'P(1)','#38d9c6']].forEach(([p,l,c],i)=>{const yy=top+12+i*30;QO.txt(g,l,bx,yy+8,'#eaf0ff');g.fillStyle='#1a2150';g.fillRect(bx+40,yy,bwid,16);g.fillStyle=c;g.fillRect(bx+40,yy,bwid*p,16);QO.txt(g,(p*100).toFixed(0)+'%',bx+44+bwid,yy+8,'#eaf0ff');});}};
+},
+live:()=>({}),
+tour:[
+ {s:'Welcome to the final station. A qubit is a two-state quantum system you can control: an ion, a photon, or a tiny superconducting circuit. Its state is a point on the Bloch sphere, and it starts at zero, the north pole.',a:S=>S.reset()},
+ {s:'The X gate is the quantum NOT. It flips the arrow over to one. Watch it rotate half a turn about the x axis.',a:S=>S.gate('X')},
+ {s:'Now the Hadamard gate, H. From zero it creates an equal superposition, the plus state on the equator. This is how most quantum algorithms begin.',a:S=>{S.reset();S.gate('H');}},
+ {s:'Z, S and T spin the arrow around the vertical axis. They change only the phase, which you can\'t see in a zero or one measurement, yet it decides how later gates interfere.',a:S=>S.gate('S')},
+ {s:'Measuring forces a choice. The arrow snaps to a pole, at random, with the probabilities shown. All the phase information is gone.',a:S=>S.measure()},
+ {s:'Your turn. Press New challenge, and steer the qubit onto the ghost arrow using as few gates as you can. With just H and T, you can get as close as you like to any state at all.',a:S=>S.challenge()},
+ {s:'That\'s the end of the journey through the observatory. Open the maths tab to see gates as matrices, then go back to any station you\'d like to explore further. Well done!',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>A qubit</h3>
+$$|\psi\rangle=\Ka|0\rangle+\Kb|1\rangle,\qquad|\Ka|^2+|\Kb|^2=1$$
+<p>A gate is a $2\times2$ unitary matrix $\KU$ acting on the column $(\Ka,\Kb)$. Every gate is a rotation of the Bloch sphere.</p>
+$$X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\quad Z=\begin{pmatrix}1&0\\0&-1\end{pmatrix},\quad\KH=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix}$$
+$$S=\begin{pmatrix}1&0\\0&i\end{pmatrix},\qquad T=\begin{pmatrix}1&0\\0&e^{i\pi/4}\end{pmatrix}$$`,
+String.raw`
+<h3>Gates as rotations</h3>
+<p>$X$, $Y$, $Z$ are half-turns about the $x$, $y$, $z$ axes. $S$ is a quarter-turn and $T$ an eighth-turn about $z$. $\KH$ is a half-turn about the axis halfway between $x$ and $z$, which swaps them:</p>
+$$\KH|0\rangle=|+\rangle,\qquad\KH|1\rangle=|-\rangle,\qquad\KH Z\KH=X$$
+<h3>Unitarity</h3>
+<p>$\KU^\dagger\KU=I$ preserves $|\Ka|^2+|\Kb|^2=1$. Gates are reversible, unlike measurement.</p>`,
+String.raw`
+<h3>Universality</h3>
+<p>$\KH$ and $T$ generate rotations that cover the sphere densely. The Solovay–Kitaev theorem guarantees any single-qubit gate can be approximated to accuracy $\varepsilon$ with $O(\log^c(1/\varepsilon))$ of them. Add one two-qubit gate, such as CNOT, and you can build any quantum computation.</p>
+<h3>Two qubits and entanglement</h3>
+$$\mathrm{CNOT}\,(\KH\otimes I)\,|00\rangle=\frac{|00\rangle+|11\rangle}{\sqrt2}$$
+<p>One Hadamard and one CNOT make a Bell state, the resource behind Stations 17 and 18.</p>
+<h3>Deutsch's algorithm</h3>
+<p>Given a one-bit function $f$ in a black box, decide whether $f(0)=f(1)$. Classically you must call $f$ twice. With $\KH$ gates before and after one quantum call, the answer appears in a single measurement, because the two possibilities interfere. It is the simplest example of a quantum speed-up, and the same interference idea scales up in algorithms by Shor and Grover.</p>`],
+deriveTitle:'Show that HZH = X',
+derive:[
+ {t:'Write out the Hadamard and $Z$ matrices:',m:String.raw`\KH=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\qquad Z=\begin{pmatrix}1&0\\0&-1\end{pmatrix}`},
+ {t:String.raw`First multiply $Z\KH$: $Z$ flips the sign of the bottom row.`,m:String.raw`Z\KH=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\-1&1\end{pmatrix}`},
+ {t:String.raw`Now multiply by $\KH$ on the left:`,m:String.raw`\KH Z\KH=\frac12\begin{pmatrix}1&1\\1&-1\end{pmatrix}\begin{pmatrix}1&1\\-1&1\end{pmatrix}`},
+ {t:'Your turn. What is the product?',q:{o:['$\\begin{pmatrix}0&1\\\\1&0\\end{pmatrix}=X$','$\\begin{pmatrix}1&0\\\\0&-1\\end{pmatrix}=Z$','$I$'],a:0,ok:'Right: $\\tfrac12\\begin{pmatrix}0&2\\\\2&0\\end{pmatrix}=X$.',no:'Not quite. Top-left: $1\\cdot1+1\\cdot(-1)=0$. Top-right: $1\\cdot1+1\\cdot1=2$. Then halve.'}},
+ {t:String.raw`Geometrically, $\KH$ swaps the $x$ and $z$ axes, so a half-turn about $z$ seen through $\KH$ becomes a half-turn about $x$. Try it with the buttons: H, Z, H acts exactly like X.`,m:String.raw`\KH Z\KH=X`}],
+myths:[
+ ['"A qubit stores 0 and 1 at the same time, so n qubits do 2ⁿ calculations at once"','A measurement gives just one n-bit answer. Quantum speed-ups come from arranging interference so wrong answers cancel and right ones reinforce, which only works for special problems.'],
+ ['"Quantum computers will be faster at everything"','They offer big advantages for specific tasks such as factoring, simulating molecules and some searches. For most everyday computing, classical computers stay better.'],
+ ['"The phase gates S and T do nothing because the probabilities don\'t change"','They change the relative phase, which alters the results after later gates. Try H, then T four times, then H.']],
+quiz:[
+ {q:'What does $H$ do to $|0\\rangle$?',o:['Makes $|1\\rangle$','Makes $\\tfrac{1}{\\sqrt2}(|0\\rangle+|1\\rangle)$','Leaves it unchanged'],a:1,e:'It creates the equal superposition $|+\\rangle$.'},
+ {q:'Which gate is the quantum NOT?',o:['$X$','$Z$','$T$'],a:0,e:'$X|0\\rangle=|1\\rangle$ and $X|1\\rangle=|0\\rangle$.'},
+ {q:'Applying $Z$ to $|+\\rangle$ gives…',o:['$|-\\rangle$','$|0\\rangle$','$|+\\rangle$'],a:0,e:'$Z$ is a half-turn about $z$, carrying $+x$ to $-x$.'},
+ {q:'Gates are reversible because they are…',o:['unitary','random','measurements'],a:0,e:'$U^\\dagger U=I$, so $U^\\dagger$ undoes $U$.'},
+ {q:'Which two gates together can approximate any single-qubit gate?',o:['$X$ and $Z$','$H$ and $T$','$S$ and $Z$'],a:1,e:'$H$ and $T$ are universal for single-qubit rotations.'}]
+});
+</script>
+</body>
+</html>
