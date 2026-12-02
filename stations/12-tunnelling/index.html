@@ -99,8 +99,8 @@ deriveTitle:'Why the wave decays inside',
 derive:[
  {t:String.raw`Inside the barrier $V=\KV$, and the time-independent Schrödinger equation reads:`,m:String.raw`-\frac{\hbar^2}{2m}\psi''+\KV\psi=\KE\psi`},
  {t:String.raw`Rearrange. Because $\KV>\KE$, the right-hand side has a positive coefficient:`,m:String.raw`\psi''=\frac{2m(\KV-\KE)}{\hbar^2}\,\psi`},
- {t:String.raw`Your turn. Writing this as $\psi`'=\Kkap^2\psi$, what is $\Kkap$?',q:{o:['$\\kappa=\\sqrt{2m(V_0-E)}/\\hbar$','$\\kappa=2m(V_0-E)/\\hbar^2$','$\\kappa=\\sqrt{2mE}/\\hbar$'],a:0,ok:'Right. $\\kappa$ is real when $V_0>E$.',no:'Not quite. $\\kappa^2$ is the coefficient, so take its square root.'}},
- {t:String.raw`The solutions of $\psi`'=\Kkap^2\psi$ are real exponentials, not waves:',m:String.raw`\psi=Ae^{-\Kkap x}+Be^{\Kkap x}`},
+ {t:String.raw`Your turn. Writing this as $\psi^{\prime\prime}=\Kkap^2\psi$, what is $\Kkap$?`,q:{o:['$\\kappa=\\sqrt{2m(V_0-E)}/\\hbar$','$\\kappa=2m(V_0-E)/\\hbar^2$','$\\kappa=\\sqrt{2mE}/\\hbar$'],a:0,ok:'Right. $\\kappa$ is real when $V_0>E$.',no:'Not quite. $\\kappa^2$ is the coefficient, so take its square root.'}},
+ {t:String.raw`The solutions of $\psi^{\prime\prime}=\Kkap^2\psi$ are real exponentials, not waves:`,m:String.raw`\psi=Ae^{-\Kkap x}+Be^{\Kkap x}`},
  {t:String.raw`For a thick barrier the growing term must be tiny, so the amplitude falls by about $e^{-\Kkap\Kw}$ across it, and the probability by its square:`,m:String.raw`\KT\sim e^{-2\Kkap\Kw}`}],
 myths:[
  ['"The particle borrows energy to get over the barrier"','Energy is conserved throughout. The particle never has more energy than $E$; the wave simply doesn\'t vanish in the classically forbidden region.'],

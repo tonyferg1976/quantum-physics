@@ -52,7 +52,7 @@ sim(T,scene,S){
  S.mE=()=>{const p=probs();let u=Math.random(),n=0;while(n<NM-1&&u>p[n]){u-=p[n];n++;}// evolve phases don't change |c|²
   eig(n+1);state='E'+(n+1);fl=1;flash.position.set(0,3.6,0);chip();};
  S.mX=()=>{draw();const dx=W/(N-1);let s=0;for(let i=0;i<N;i++)s+=rho[i];let u=Math.random()*s,i=0;while(i<N-1&&u>rho[i]){u-=rho[i];i++;}const x0=xs[i],sg=.18;
-  for(let n=0;n<NM;n++){let v=0;for(let j=0;j<N;j++){const g=Math.exp(-(xs[j]-x0)**2/(4*sg*sg));v+=basis[n][j]*g*dx;}cr[n]=v;ci[n]=0;}
+  for(let n=0;n<NM;n++){let v=0;for(let j=0;j<N;j++){const g=Math.exp(-((xs[j]-x0)**2)/(4*sg*sg));v+=basis[n][j]*g*dx;}cr[n]=v;ci[n]=0;}
   const nn=Math.sqrt(cr.reduce((a,v)=>a+v*v,0));for(let n=0;n<NM;n++)cr[n]/=nn;t=0;state='position';beam.position.x=x0;beam.material.opacity=.8;fl=1;flash.position.set(x0,2,0);chip();};
  S.prep=()=>{prep();};
  S.stats=()=>{const p=w().map(v=>v*v);for(let k=0;k<300;k++){let u=Math.random(),n=0;while(n<2&&u>p[n]){u-=p[n];n++;}counts[n]++;}S.dirty();};

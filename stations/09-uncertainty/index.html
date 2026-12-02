@@ -39,7 +39,7 @@ sim(T,scene,S){
  const re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N);let comp=[],t=0,lines=new T.Group();scene.add(lines);
  const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xff6e5a,0,.25);scene.add(fill);
  scene.add(QO.rod(T,new T.Vector3(X0*sc,1.6,0),new T.Vector3(X1*sc,1.6,0),.012,0x4a56a8));
- function weights(){const sk=1/(2*P.sig),n=P.nc,dk=6*sk/Math.max(1,n-1),w=[];let s=0;for(let j=0;j<n;j++){const k=P.k0+(j-(n-1)/2)*dk,a=Math.exp(-(k-P.k0)**2/(4*sk*sk));w.push([k,a]);s+=a*a;}return w.map(([k,a])=>[k,a/Math.sqrt(s)]);}
+ function weights(){const sk=1/(2*P.sig),n=P.nc,dk=6*sk/Math.max(1,n-1),w=[];let s=0;for(let j=0;j<n;j++){const k=P.k0+(j-(n-1)/2)*dk,a=Math.exp(-((k-P.k0)**2)/(4*sk*sk));w.push([k,a]);s+=a*a;}return w.map(([k,a])=>[k,a/Math.sqrt(s)]);}
  function buildLines(){lines.clear();comp=weights();const n=comp.length;comp.forEach(([k,a],j)=>{const pts=new Float32Array(N*3);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pts,3));
   const hue=n>1?j/(n-1):.5,c=new T.Color().setHSL(.48+.25*hue,.7,.6);const l=new T.Line(g,new T.LineBasicMaterial({color:c,transparent:true,opacity:.35+.6*a/Math.max(...comp.map(q=>q[1]))}));l.k=k;l.a=a;l.z=-1.2-j*(3.6/Math.max(1,n-1));lines.add(l);});}
  function draw(){let mx=0;const n=comp.length,norm=1/Math.sqrt(n)*Math.sqrt(n);
