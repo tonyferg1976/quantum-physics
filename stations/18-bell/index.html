@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+function rig(T,scene){const R={};
+ const src=new T.Mesh(new T.SphereGeometry(.35,24,16),new T.MeshBasicMaterial({color:0xffd166}));scene.add(src);const sl=QO.label(T,'pair source','#ffe08a',.42);sl.position.set(0,.9,0);scene.add(sl);
+ scene.add(QO.rod(T,new T.Vector3(-7,0,0),new T.Vector3(7,0,0),.01,0x2a3370));
+ R.det=[-1,1].map(s=>{const g=new T.Group();g.position.set(7.2*s,0,0);const disc=new T.Mesh(new T.CylinderGeometry(1.4,1.4,.2,40),new T.MeshStandardMaterial({color:0x232a5e,metalness:.5,roughness:.4}));disc.rotation.z=Math.PI/2;g.add(disc);
+  const dial=new T.Group();const ar=QO.arrow(T,0xeaf0ff,.06);ar.set(new T.Vector3(0,1.25,0));dial.add(ar);const tail=QO.rod(T,new T.Vector3(0,0,0),new T.Vector3(0,-1.25,0),.04,0x6a76b8);dial.add(tail);dial.position.x=-.15*s;g.add(dial);
+  const lamp=(c,y)=>{const m=new T.Mesh(new T.SphereGeometry(.22,16,12),new T.MeshBasicMaterial({color:c,transparent:true,opacity:.25}));m.position.set(0,y,0);g.add(m);return m;};
+  const lp=lamp(0xff6e5a,2.1),lm=lamp(0x38d9c6,-2.1);const nm=QO.label(T,s<0?'Alice':'Bob','#eaf0ff',.55);nm.position.set(0,2.9,0);g.add(nm);
+  const pl=QO.label(T,'+','#ff9b8a',.5);pl.position.set(0,2.1,.5*-s);g.add(pl);const ml=QO.label(T,'−','#9bf0e4',.5);ml.position.set(0,-2.1,.5*-s);g.add(ml);
+  scene.add(g);return {g,dial,lp,lm,set(a){dial.rotation.x=-a;},flash(o){(o>0?lp:lm).material.opacity=1;}};});
+ R.pairs=[];for(let i=0;i<30;i++){const m=[0,1].map(()=>{const p=new T.Mesh(new T.SphereGeometry(.13,12,8),new T.MeshBasicMaterial({color:0xffe08a}));p.visible=false;scene.add(p);return p;});R.pairs.push({m,on:false,x:0});}
+ R.fire=cb=>{const p=R.pairs.find(q=>!q.on);if(!p){cb();return;}p.on=true;p.x=0;p.cb=cb;p.m.forEach(m=>m.visible=true);};
+ R.step=(dt,v)=>{for(const p of R.pairs){if(!p.on)continue;p.x+=v*dt;p.m[0].position.set(-p.x,0,0);p.m[1].position.set(p.x,0,0);if(p.x>=7){p.on=false;p.m.forEach(m=>m.visible=false);p.cb();}}
+  R.det.forEach(d=>{[d.lp,d.lm].forEach(l=>{if(l.material.opacity>.25)l.material.opacity=Math.max(.25,l.material.opacity-dt*3);});});};
+ return R;}
+function outcome(model,a,b){if(model==='quantum'){const A=Math.random()<.5?1:-1,same=Math.random()<Math.sin((a-b)/2)**2;return [A,same?A:-A];}
+ const l=Math.random()*2*Math.PI,A=Math.cos(a-l)>=0?1:-1,B=Math.cos(b-l)>=0?-1:1;return [A,B];}
+function Eq(d){return -Math.cos(d);}function Ec(d){d=Math.abs(((d%(2*Math.PI))+3*Math.PI)%(2*Math.PI)-Math.PI);return -1+2*d/Math.PI;}
+QO.station({
+slug:'bell',
+short:'Bell\'s theorem',
+lede:'Could entangled particles just be carrying hidden instructions? In 1964 John Bell found a test. Any local hidden-instruction theory must score 2 or less. Quantum mechanics scores up to 2.83.',
+sceneLabel:'A Bell test: random detector settings on each side, with the CHSH score building up',
+params:{a:0,a2:90,b:45,b2:135,model:'quantum'},
+sym:{
+ a:{tex:'a,a\'',c:'#ff6e5a',name:'Alice\'s two settings',tip:P=>`Alice: ${P.a}° or ${P.a2}°`},
+ b:{tex:'b,b\'',c:'#38d9c6',name:'Bob\'s two settings',tip:P=>`Bob: ${P.b}° or ${P.b2}°`},
+ S:{tex:'S',c:'#ffd166',name:'CHSH score',tip:P=>`Quantum prediction |S| = ${Math.abs(Sq(P)).toFixed(3)}`},
+ two:{tex:'2',c:'#bba8ff',name:'local hidden-variable limit',tip:()=>'No local theory can exceed |S| = 2'}},
+controls:[
+ {k:'a',sym:'a',label:'Alice setting a',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'a2',sym:'a',label:'Alice setting a′',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'b',sym:'b',label:'Bob setting b',min:0,max:180,step:1,fmt:v=>v+'°'},
+ {k:'b2',sym:'b',label:'Bob setting b′',min:0,max:180,step:1,fmt:v=>v+'°'}],
+buttons:[{id:'run',label:'Pause',hot:true,on:S=>S.toggle()},{id:'fast',label:'Run 4000 trials',on:S=>S.fast(4000)},{id:'clr',label:'Reset',on:S=>S.reset()},{id:'best',label:'Best angles',on:S=>{S.set('a',0);S.set('a2',90);S.set('b',45);S.set('b2',135);}}],
+modes:{k:'model',label:'Source',opts:[['quantum','Entangled pairs'],['classical','Hidden instructions']]},
+note:'On every trial each side picks one of its two settings at random, after the pair has left the source. The score combines all four setting pairs.',
+plotH:124,plotLabel:'Left: the four correlations. Right: the CHSH score |S|.',
+camera:{az:.02,el:.3,r:16,target:[0,.4,0]},
+sim(T,scene,S){
+ const P=S.P,R=rig(T,scene),rad=v=>v*Math.PI/180;let run=true,acc=0,pend=0,ct=0;const sm=[0,0,0,0],nn=[0,0,0,0];
+ const set=()=>[[P.a,P.b],[P.a,P.b2],[P.a2,P.b],[P.a2,P.b2]];
+ function trial(anim){const i=Math.random()<.5?0:1,j=Math.random()<.5?0:1,k=i*2+j,[x,y]=set()[k],o=outcome(P.model,rad(x),rad(y));
+  if(anim){R.det[0].set(rad(x));R.det[1].set(rad(y));R.det[0].flash(o[0]);R.det[1].flash(o[1]);}sm[k]+=o[0]*o[1];nn[k]++;}
+ const Em=k=>nn[k]?sm[k]/nn[k]:0,Sm=()=>Em(0)-Em(1)+Em(2)+Em(3),N=()=>nn.reduce((a,b)=>a+b,0);
+ S.toggle=()=>{run=!run;S.btn('run',run?'Pause':'Run');};S.fast=k=>{pend+=k;};S.reset=()=>{sm.fill(0);nn.fill(0);S.dirty();chip();};
+ const chip=()=>{const n=N();S.chip(n?`${n} trials: |S| = ${Math.abs(Sm()).toFixed(3)} ± ${(2/Math.sqrt(n/4)).toFixed(3)}`:'Press Run or Run 4000 trials');};chip();
+ return {
+  param(){S.reset();},
+  update(dt){if(run){acc+=dt*4;while(acc>=1){acc--;R.fire(()=>{trial(true);S.dirty();});}}
+   if(pend>0){const k=Math.min(pend,80);pend-=k;for(let i=0;i<k;i++)trial(false);S.dirty();}
+   R.step(dt,9);ct+=dt;if(ct>.3){ct=0;chip();}},
+  plot(g,W,H){const top=14,base=H-16,mid=W*.48,labs=["E(a,b)","E(a,b′)","E(a′,b)","E(a′,b′)"],sg=['+','−','+','+'],rowH=(base-top)/4,x0=96,x1=mid-16,X=e=>x0+(e+1)/2*(x1-x0);
+   QO.line(g,[[X(0),top],[X(0),base]],'#2a3370');
+   set().forEach(([x,y],k)=>{const yy=top+rowH*(k+.5),pq=P.model==='quantum'?Eq(rad(x-y)):Ec(rad(x-y));QO.txt(g,`${sg[k]} ${labs[k]}`,12,yy,'#eaf0ff');
+    g.fillStyle='rgba(255,209,102,.7)';const e=Em(k);g.fillRect(Math.min(X(0),X(e)),yy-5,Math.abs(X(e)-X(0)),10);QO.line(g,[[X(pq),yy-8],[X(pq),yy+8]],'#eaf0ff',2);});
+   QO.txt(g,'−1',x0,base+8,'#a3aed0','center');QO.txt(g,'+1',x1,base+8,'#a3aed0','center');
+   const L=mid+20,Rr=W-16,Y0=top+28,G=v=>L+v/3*(Rr-L);g.fillStyle='#1a2150';g.fillRect(L,Y0,Rr-L,26);g.fillStyle='rgba(187,168,255,.25)';g.fillRect(L,Y0,G(2)-L,26);
+   const n=N(),s=Math.abs(Sm());if(n){g.fillStyle=s>2?'#ffd166':'#ff9bd2';g.fillRect(L,Y0+5,G(Math.min(3,s))-L,16);}
+   QO.line(g,[[G(2),Y0-8],[G(2),Y0+34]],'#bba8ff',2);QO.txt(g,'classical limit 2',G(2),Y0-14,'#bba8ff','center');
+   QO.line(g,[[G(2*Math.SQRT2),Y0-4],[G(2*Math.SQRT2),Y0+30]],'#ff6e5a',1.5,[3,3]);QO.txt(g,'2√2',G(2*Math.SQRT2),Y0+42,'#ff6e5a','center');
+   QO.txt(g,n?`|S| = ${s.toFixed(3)}`:'no data yet',L,Y0+62,n&&s>2?'#ffd166':'#eaf0ff','left',14);
+   if(n&&s>2+2*2/Math.sqrt(n/4))QO.txt(g,'Local hidden variables ruled out',L,Y0+80,'#ffd166','left',13);}};
+},
+live:P=>{const q=Math.abs(Sq(P)),c=Math.abs(Sc(P));return {q:q.toFixed(3),c:c.toFixed(3)};},
+tour:[
+ {s:'Welcome to Station 18. Einstein suspected entangled particles carry hidden instructions from the source, like a pair of gloves. In 1964 John Bell showed that idea makes a testable prediction.',a:S=>{S.set('model','classical');S.reset();}},
+ {s:'Here is the game. Alice randomly picks one of two settings, a or a-prime. Bob does the same with b or b-prime. They combine the four correlations into one score, S.'},
+ {s:'First, the hidden instruction model. Each pair leaves the source with a secret direction that decides every answer. Let\'s run four thousand trials.',a:S=>S.fast(4000)},
+ {s:'The score settles at two. Bell proved that no theory of local hidden instructions, however clever, can ever beat two.'},
+ {s:'Now real entangled pairs, with the best angles: zero and ninety for Alice, forty-five and a hundred and thirty-five for Bob.',a:S=>{S.set('model','quantum');S.reset();S.fast(4000);}},
+ {s:'About 2.83, two root two. Well past the limit. Real experiments, by Clauser, Aspect, Zeilinger and others, see exactly this. Nature does not run on local hidden instructions.'},
+ {s:'The 2022 Nobel Prize in Physics recognised those experiments. Open the maths tab to prove the limit of two yourself.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>The CHSH score</h3>
+$$\KS=E(a,b)-E(a,b')+E(a',b)+E(a',b')$$
+<p>Each correlation $E$ is the average of the product of the two $\pm1$ results.</p>
+<p><b>Any local hidden-variable theory:</b> $|\KS|\le\Ktwo$.</p>
+<p><b>Quantum mechanics</b> with the singlet, $E=-\cos(\theta_A-\theta_B)$: $|\KS|$ up to $2\sqrt2\approx2.83$.</p>
+<div class="live">At your angles: quantum predicts $|\KS|$ = <b data-live="q"></b>; the hidden-instruction model gives <b data-live="c"></b>.</div>`,
+String.raw`
+<h3>Why local means at most 2</h3>
+<p>Suppose each pair carries hidden information $\lambda$ that fixes all four possible results in advance: $A,A'$ for Alice's two settings and $B,B'$ for Bob's, each $\pm1$. Locality means Alice's result doesn't depend on Bob's setting, and vice versa.</p>
+<p>The derivation below shows that for every $\lambda$ the combination equals $\pm2$, so its average can't exceed 2 in size.</p>
+<h3>The quantum value</h3>
+<p>With $a=0^\circ$, $a'=90^\circ$, $b=45^\circ$, $b'=135^\circ$:</p>
+$$\KS=-\cos45^\circ+\cos135^\circ-\cos45^\circ-\cos45^\circ=-\frac{4}{\sqrt2}=-2\sqrt2$$
+<p>Each of the four terms contributes $-1/\sqrt2$, so $|\KS|=2\sqrt2$.</p>`,
+String.raw`
+<h3>Tsirelson's bound</h3>
+<p>With $\hat A,\hat A',\hat B,\hat B'$ observables of eigenvalue $\pm1$, define $\hat C=\hat A(\hat B-\hat B')+\hat A'(\hat B+\hat B')$. Then</p>
+$$\hat C^2=4I-[\hat A,\hat A'][\hat B,\hat B']$$
+<p>Each commutator has norm at most 2, so $\|\hat C^2\|\le8$ and $|\langle\hat C\rangle|\le2\sqrt2$. Quantum mechanics beats local theories, but only up to a point.</p>
+<h3>Loopholes and the experiments</h3>
+<p>Early tests (Clauser, 1972; Aspect, 1982) left gaps: detectors missed many particles (detection loophole) or settings were chosen too slowly (locality loophole). In 2015 groups in Delft, Vienna and at NIST closed both at once. Clauser, Aspect and Zeilinger shared the 2022 Nobel Prize.</p>
+<h3>What survives</h3>
+<p>Bell rules out <i>local</i> hidden variables. Options left include accepting nonlocal hidden variables (as in Bohmian mechanics), giving up definite outcomes (many worlds), or denying that settings are freely chosen (superdeterminism).</p>`],
+deriveTitle:'Prove the classical limit',
+derive:[
+ {t:String.raw`For one pair, hidden instructions fix all four answers: $A,A',B,B'\in\{+1,-1\}$. Group the combination:`,m:String.raw`A(B-B')+A'(B+B')`},
+ {t:String.raw`$B$ and $B'$ are each $\pm1$. So either they are equal or opposite.`},
+ {t:String.raw`Your turn. If $B=B'$, what are $B-B'$ and $B+B'$?`,q:{o:['$0$ and $\\pm2$','$\\pm2$ and $\\pm2$','$0$ and $0$'],a:0,ok:'Right. One bracket is always zero and the other is $\\pm2$, whichever case holds.',no:'Not quite. If $B=B\'$ their difference vanishes and their sum is $\\pm2$.'}},
+ {t:String.raw`So for every pair the combination is $A'(\pm2)$ or $A(\pm2)$, which is exactly $\pm2$.`,m:String.raw`A(B-B')+A'(B+B')=\pm2`},
+ {t:String.raw`Averaging numbers that are each $\pm2$ gives something between $-2$ and $2$:`,m:String.raw`|\KS|=\big|\langle AB\rangle-\langle AB'\rangle+\langle A'B\rangle+\langle A'B'\rangle\big|\le\Ktwo`}],
+myths:[
+ ['"Bell\'s theorem proves quantum mechanics is nonlocal"','It proves no local hidden-variable theory can match quantum predictions. Whether quantum mechanics itself is "nonlocal" depends on interpretation; it still forbids faster-than-light signalling.'],
+ ['"A score of 2.83 needs perfect equipment"','Real experiments get below 2.83 because of noise and losses, but well above 2 with many standard deviations to spare.'],
+ ['"The particles could coordinate by sending a signal"','In the loophole-free tests the settings were chosen and the results recorded faster than light could travel between the stations.']],
+quiz:[
+ {q:'What is the maximum $|S|$ for any local hidden-variable theory?',o:['1','2','$2\\sqrt2$'],a:1,e:'The CHSH inequality.'},
+ {q:'What is the maximum quantum value?',o:['2','$2\\sqrt2$','4'],a:1,e:'Tsirelson\'s bound.'},
+ {q:'In the proof, for any pair one of $B-B\'$ and $B+B\'$ is…',o:['zero','always 2','always negative'],a:0,e:'Since $B,B\'=\\pm1$.'},
+ {q:'Why must the settings be chosen randomly and late?',o:['So the source can\'t know them in advance','To save time','To keep the detectors cool'],a:0,e:'Otherwise hidden instructions could be tailored to the settings.'},
+ {q:'Who shared the 2022 Nobel Prize for Bell tests?',o:['Bell, Bohr and Einstein','Aspect, Clauser and Zeilinger','Feynman, Schwinger and Tomonaga'],a:1,e:'For experiments with entangled photons.'}]
+});
+function Sq(P){const r=v=>v*Math.PI/180;return Eq(r(P.a-P.b))-Eq(r(P.a-P.b2))+Eq(r(P.a2-P.b))+Eq(r(P.a2-P.b2));}
+function Sc(P){const r=v=>v*Math.PI/180;return Ec(r(P.a-P.b))-Ec(r(P.a-P.b2))+Ec(r(P.a2-P.b))+Ec(r(P.a2-P.b2));}
+</script>
+</body>
+</html>

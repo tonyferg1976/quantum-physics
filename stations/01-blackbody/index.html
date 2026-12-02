@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'blackbody',
+lede:'Heat a cavity and it glows: red, then white, then blue. Classical physics predicted it should blaze with infinite ultraviolet light. Planck\'s fix started quantum theory.',
+sceneLabel:'A furnace cavity glowing and emitting photons',
+params:{T:3000,show:'quantum'},
+sym:{
+ T:{tex:'T',c:'#ffd166',name:'temperature',tip:P=>`T = ${P.T} K`},
+ l:{tex:'\\lambda',c:'#ff6e5a',name:'wavelength',tip:P=>`peak λ = ${(2.898e6/P.T).toFixed(0)} nm`},
+ h:{tex:'h',c:'#38d9c6',name:'Planck\'s constant',tip:()=>'h = 6.626 × 10⁻³⁴ J s'},
+ kB:{tex:'k_B',c:'#bba8ff',name:'Boltzmann\'s constant',tip:()=>'k_B = 1.381 × 10⁻²³ J/K'}},
+controls:[{k:'T',sym:'T',label:'temperature',min:1000,max:12000,step:50,fmt:v=>v.toLocaleString('en-AU')+' K'}],
+buttons:[{id:'candle',label:'Candle flame',on:S=>S.set('T',1900)},{id:'sun',label:'The Sun',on:S=>S.set('T',5772)},{id:'star',label:'Blue star',on:S=>S.set('T',11000)}],
+modes:{k:'show',label:'Theory',opts:[['quantum','Planck'],['both','Planck + classical']]},
+note:'The glow colour is computed from the spectrum. Photons are drawn in their true colour; infrared ones are dim red and ultraviolet ones pale violet.',
+plotH:130,plotLabel:'Spectrum: brightness against wavelength',
+camera:{az:.75,el:.32,r:13,target:[1.5,1.4,0]},
+sim(T,scene,S){
+ const P=S.P,HCK=1.4388e7;
+ const planck=(nm,t)=>{const x=HCK/(nm*t);return x>700?0:1/(Math.pow(nm,5)*(Math.exp(x)-1));};
+ const rgbT=t=>{const u=t/100;let r,g,b;r=u<=66?255:329.7*Math.pow(u-60,-.1332);g=u<=66?99.47*Math.log(u)-161.12:288.12*Math.pow(u-60,-.0755);b=u>=66?255:u<=19?0:138.52*Math.log(u-10)-305.04;return [r,g,b].map(v=>Math.max(0,Math.min(255,v))/255);};
+ // furnace
+ const metal=new T.MeshStandardMaterial({color:0x2a3060,metalness:.6,roughness:.45});
+ const f=new T.Group();scene.add(f);
+ const box=new T.Mesh(new T.BoxGeometry(3,3,3),metal);box.position.set(-2.5,1.5,0);f.add(box);
+ const rim=new T.Mesh(new T.TorusGeometry(.75,.1,12,40),new T.MeshStandardMaterial({color:0x4a56a8,metalness:.7,roughness:.3}));rim.rotation.y=Math.PI/2;rim.position.set(-.98,1.5,0);f.add(rim);
+ const holeMat=new T.MeshBasicMaterial({color:0xffffff});const hole=new T.Mesh(new T.CircleGeometry(.72,40),holeMat);hole.rotation.y=Math.PI/2;hole.position.set(-.99,1.5,0);f.add(hole);
+ const haloMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.25,blending:T.AdditiveBlending,depthWrite:false});const halo=new T.Mesh(new T.SphereGeometry(1.3,24,16),haloMat);halo.position.set(-.6,1.5,0);halo.scale.set(.5,1,1);f.add(halo);
+ const light=new T.PointLight(0xffffff,1,12);light.position.set(.5,1.5,0);scene.add(light);
+ const ring=new T.Mesh(new T.TorusGeometry(1.05,.05,8,60),new T.MeshBasicMaterial({color:0xffd166}));ring.rotation.y=Math.PI/2;ring.position.set(-.9,1.5,0);ring.visible=false;scene.add(ring);
+ const tl=QO.label(T,'cavity',  '#a3aed0',.4);tl.position.set(-2.5,3.4,0);scene.add(tl);
+ // photons
+ const MAX=500,ph=[],geo=new T.SphereGeometry(.07,8,6);
+ for(let i=0;i<MAX;i++){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));m.visible=false;scene.add(m);ph.push({m,v:new T.Vector3(),life:0});}
+ let pi=0,acc=0;
+ function sampleNm(){const pk=2.898e6/P.T,mx=planck(pk,P.T);for(let i=0;i<200;i++){const nm=100+Math.random()*4900;if(Math.random()*mx<planck(nm,P.T))return nm;}return pk;}
+ function emit(){const p=ph[pi=(pi+1)%MAX],nm=sampleNm(),c=QO.wavelengthRGB(nm);p.m.visible=true;p.life=0;p.m.position.set(-.95,1.5+(Math.random()-.5)*1.1,(Math.random()-.5)*1.1);
+  const th=(Math.random()-.5)*1.1,ph2=(Math.random()-.5)*1.1;p.v.set(Math.cos(th)*Math.cos(ph2),Math.sin(ph2),Math.sin(th)).multiplyScalar(5);
+  if(c){p.m.material.color.setRGB(c[0],c[1],c[2]);p.m.material.opacity=1;p.m.scale.setScalar(1.2);}else if(nm<380){p.m.material.color.setHex(0xc9b8ff);p.m.material.opacity=.8;p.m.scale.setScalar(1);}else{p.m.material.color.setHex(0x8a3a3a);p.m.material.opacity=.55;p.m.scale.setScalar(.8);}}
+ function glow(){const c=rgbT(P.T),br=Math.min(1,Math.pow(P.T/4000,1.6));holeMat.color.setRGB(c[0]*br,c[1]*br,c[2]*br);haloMat.color.setRGB(c[0],c[1],c[2]);haloMat.opacity=.12+.3*br;light.color.setRGB(c[0],c[1],c[2]);light.intensity=1.5*br;}
+ const chip=()=>S.chip(`Peak at ${(2.898e6/P.T).toFixed(0)} nm · ${(Math.pow(P.T/5772,4)).toFixed(2)}× the Sun's power per m²`);
+ glow();chip();
+ return {
+  param(){glow();chip();},
+  hl(k){ring.visible=k==='T';},
+  update(dt,t){acc+=dt*Math.min(400,40*Math.pow(P.T/4000,4)+6);while(acc>=1){acc--;emit();}
+   for(const p of ph){if(!p.m.visible)continue;p.life+=dt;p.m.position.addScaledVector(p.v,dt);if(p.life>2.2)p.m.visible=false;}
+   ring.scale.setScalar(1+.06*Math.sin(t*4));},
+  plot(g,W,H){const L=60,Rr=W-14,top=24,base=H-26,x=nm=>L+(nm/3000)*(Rr-L),pk=2.898e6/P.T,mx=planck(pk,P.T),y=v=>base-Math.min(1.25,v)*(base-top)/1.25;
+   for(let nm=380;nm<750;nm+=4){g.fillStyle=QO.nmColor(nm);g.fillRect(x(nm),base+2,x(nm+4)-x(nm)+.5,7);}
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680',1);for(let nm=0;nm<=3000;nm+=500)QO.txt(g,nm+(nm?'':' nm'),x(nm),base+18,'#a3aed0','center');
+   QO.txt(g,'UV',x(170),base+18,'#c9b8ff','center');if(P.show!=='both')QO.txt(g,'infrared',x(1900),top-10,'#8a6a6a','center');
+   if(P.show==='both'){const pts=[];for(let nm=60;nm<=3000;nm+=10){const xx=HCK/(nm*P.T);pts.push([x(nm),y(planck(nm,P.T)*(Math.exp(Math.min(xx,700))-1)/xx/mx)]);}QO.line(g,pts,'#bba8ff',1.6,[5,4]);QO.txt(g,'dashed: classical prediction',Rr,top-10,'#bba8ff','right');}
+   const pts=[];for(let nm=20;nm<=3000;nm+=8)pts.push([x(nm),y(planck(nm,P.T)/mx)]);
+   g.beginPath();g.moveTo(L,base);pts.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(Rr,base);g.closePath();g.fillStyle='rgba(255,209,102,.14)';g.fill();QO.line(g,pts,'#ffd166',2);
+   const on=S.hl==='l';QO.line(g,[[x(pk),base],[x(pk),y(1)-4]],on?'#ff6e5a':'rgba(255,110,90,.7)',on?2.5:1.2,on?[]:[3,3]);QO.txt(g,`peak ${pk.toFixed(0)} nm`,Math.min(x(pk)+6,Rr-90),y(1)-8,'#ff6e5a');}};
+},
+live:P=>{const pk=2.898e6/P.T,x=1.4388e7/(200*P.T),r=(Math.exp(Math.min(x,700))-1)/x;return {pk:pk.toFixed(0)+' nm',pw:Math.pow(P.T/5772,4).toFixed(2)+'×',rj:r>1e6?r.toExponential(1)+'×':r.toFixed(r<10?2:0)+'×'};},
+tour:[
+ {s:'Welcome to Station 1. Around 1900 physicists felt they had nearly everything explained. Then a glowing oven broke physics. Drag the scene to look around, then press Next.',a:S=>S.set('T',1500)},
+ {s:'This is a cavity, an almost perfect absorber called a blackbody. The light escaping from its hole depends only on its temperature. At fifteen hundred kelvin it barely glows: nearly all its light is invisible infrared.'},
+ {s:'Let\'s heat it to three thousand kelvin. More light pours out, and the peak of the spectrum slides towards shorter wavelengths. That shift is Wien\'s law.',a:S=>S.set('T',3000)},
+ {s:'Now the surface of the Sun, about fifty-eight hundred kelvin. The peak sits right in the visible band, which is no accident for creatures whose eyes evolved under it.',a:S=>S.set('T',5772)},
+ {s:'Here is what classical physics predicted. Every wave mode in the cavity gets the same average energy, and there are endlessly many short-wavelength modes. The curve runs off to infinity: the ultraviolet catastrophe.',a:S=>S.set('show','both')},
+ {s:'In 1900 Max Planck tried a desperate trick. Energy is exchanged only in lumps of h times f. High-frequency lumps are too expensive to excite at this temperature, so they are rare and the curve turns over.'},
+ {s:'Planck himself thought it was a mathematical device. It was the birth of quantum physics. Open the maths tab to derive his formula.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>Hotter means bluer, and much brighter</h3>
+<p>The peak of the spectrum moves inversely with temperature, which is Wien's displacement law:</p>
+$$\Kl_{\max}=\frac{b}{\KT},\qquad b\approx 2.898\times10^{-3}\ \text{m K}$$
+<p>The total power radiated per square metre climbs as the fourth power of temperature (the Stefan–Boltzmann law):</p>
+$$\frac{P}{A}=\sigma \KT^4$$
+<div class="live">At your temperature the peak is at <b data-live="pk"></b>, and each square metre radiates <b data-live="pw"></b> the power of the Sun's surface.</div>
+<p>Planck's key idea: light of frequency $f$ is emitted in lumps (quanta) of energy</p>
+$$E=\Kh f$$`,
+String.raw`
+<h3>Planck's law</h3>
+$$B(\Kl,\KT)=\frac{2\Kh c^2}{\Kl^5}\,\frac{1}{e^{\Kh c/\Kl \KkB \KT}-1}$$
+<p>The classical Rayleigh–Jeans law gives every mode the equipartition energy $\KkB\KT$ instead:</p>
+$$B_{\text{RJ}}(\Kl,\KT)=\frac{2c\KkB\KT}{\Kl^4}$$
+<p>The two agree at long wavelengths but the classical law diverges as $\Kl\to0$.</p>
+<div class="live">At 200 nm and your temperature, classical theory overestimates the brightness by <b data-live="rj"></b>.</div>`,
+String.raw`
+<h3>Stefan–Boltzmann from Planck</h3>
+<p>Write Planck's law per unit frequency, substitute $x=\Kh\nu/\KkB\KT$ and integrate over all frequencies:</p>
+$$\frac{P}{A}=\frac{2\pi\KkB^4\KT^4}{c^2\Kh^3}\int_0^\infty\frac{x^3}{e^x-1}\,dx=\frac{2\pi^5\KkB^4}{15c^2\Kh^3}\,\KT^4$$
+<p>using $\int_0^\infty x^3/(e^x-1)\,dx=\Gamma(4)\zeta(4)=\pi^4/15$. The bracket is $\sigma=5.67\times10^{-8}\ \text{W m}^{-2}\text{K}^{-4}$, so measuring $\sigma$ and $b$ fixes both $\Kh$ and $\KkB$, which is exactly how Planck first estimated them.</p>
+<h3>Wien's law from Planck</h3>
+<p>Set $dB/d\Kl=0$ with $x=\Kh c/\Kl\KkB\KT$. The condition becomes the transcendental equation</p>
+$$x=5\left(1-e^{-x}\right)\ \Rightarrow\ x\approx4.965,\qquad \Kl_{\max}\KT=\frac{\Kh c}{4.965\,\KkB}$$
+<h3>Where the cosmic background fits</h3>
+<p>The cosmic microwave background matches a Planck curve at 2.725 K to better than one part in ten thousand, the most precise blackbody ever measured.</p>`],
+deriveTitle:'Derive Planck\'s average energy',
+derive:[
+ {t:String.raw`Planck assumed each oscillator in the cavity walls can only hold energy in whole steps of $\Kh\nu$:`,m:String.raw`E_n=n\Kh\nu,\qquad n=0,1,2,\dots`},
+ {t:'In thermal equilibrium the probability of each level follows the Boltzmann factor:',m:String.raw`p_n\propto e^{-E_n/\KkB\KT}=e^{-nx},\qquad x=\frac{\Kh\nu}{\KkB\KT}`},
+ {t:'The average energy is a weighted sum over the levels:',m:String.raw`\langle E\rangle=\frac{\sum_n n\Kh\nu\,e^{-nx}}{\sum_n e^{-nx}}=-\Kh\nu\,\frac{d}{dx}\ln\sum_n e^{-nx}`},
+ {t:'The sum is a geometric series:',m:String.raw`\sum_{n=0}^{\infty}e^{-nx}=\frac{1}{1-e^{-x}}`},
+ {t:String.raw`Your turn. Differentiate $\ln(1-e^{-x})^{-1}$ and multiply by $-\Kh\nu$. What is $\langle E\rangle$?`,q:{o:['$\\dfrac{h\\nu}{e^{h\\nu/k_BT}-1}$','$k_BT$','$h\\nu\\,e^{-h\\nu/k_BT}$'],a:0,ok:'Right. When $h\\nu\\ll k_BT$ this tends to $k_BT$ (the classical value), but for $h\\nu\\gg k_BT$ it is exponentially small.',no:'Not quite. $k_BT$ is the classical answer that causes the catastrophe. Differentiate $-\\ln(1-e^{-x})$ to get $e^{-x}/(1-e^{-x})=1/(e^x-1)$.'}},
+ {t:String.raw`Multiply by the number of standing-wave modes per unit volume per unit frequency, $8\pi\nu^2/c^3$, to get the energy density. High-frequency modes are now frozen out, and the catastrophe is gone.`,m:String.raw`u(\nu)\,d\nu=\frac{8\pi\nu^2}{c^3}\,\frac{\Kh\nu}{e^{\Kh\nu/\KkB\KT}-1}\,d\nu`}],
+myths:[
+ ['"A blackbody is black"','Only when cold. A blackbody absorbs everything that falls on it, so the light it gives off is purely thermal. A hot one, like the Sun or a star, is brilliantly bright.'],
+ ['"Planck discovered photons"','Planck quantised the energy exchanged by the oscillators in the walls and regarded it as a calculating trick. Einstein proposed in 1905 that light itself comes in quanta (Station 2).'],
+ ['"Red-hot is hotter than white-hot"','The reverse. As temperature rises the peak moves to shorter wavelengths, so glowing objects go from dull red through orange and white to blue-white.']],
+quiz:[
+ {q:'You double the temperature of a blackbody. Where does the spectrum peak move?',o:['To twice the wavelength','To half the wavelength','It stays put'],a:1,e:'Wien\'s law: $\\lambda_{\\max}\\propto1/T$.'},
+ {q:'By what factor does the total radiated power change when you double $T$?',o:['2','4','16'],a:2,e:'Stefan–Boltzmann: $P\\propto T^4$, and $2^4=16$.'},
+ {q:'What did classical (Rayleigh–Jeans) theory predict at short wavelengths?',o:['The brightness falls to zero','The brightness grows without limit','A sharp peak in the visible'],a:1,e:'Equal energy $k_BT$ in infinitely many high-frequency modes gives the ultraviolet catastrophe.'},
+ {q:'Planck\'s fix was that energy is exchanged in lumps of size…',o:['$k_BT$','$h\\nu$','$mc^2$'],a:1,e:'$E=h\\nu$: high-frequency quanta cost too much energy to excite often.'},
+ {q:'The Sun\'s surface is about 5800 K. Roughly where is its peak wavelength?',o:['About 500 nm (visible)','About 5 µm (infrared)','About 50 nm (ultraviolet)'],a:0,e:'$2.898\\times10^{-3}/5800\\approx500$ nm.'}]
+});
+</script>
+</body>
+</html>

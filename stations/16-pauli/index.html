@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+const EL='H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr'.split(' ');
+const ELN='Hydrogen Helium Lithium Beryllium Boron Carbon Nitrogen Oxygen Fluorine Neon Sodium Magnesium Aluminium Silicon Phosphorus Sulfur Chlorine Argon Potassium Calcium Scandium Titanium Vanadium Chromium Manganese Iron Cobalt Nickel Copper Zinc Gallium Germanium Arsenic Selenium Bromine Krypton'.split(' ');
+const SUB=[['1s',1,0],['2s',2,0],['2p',2,1],['3s',3,0],['3p',3,1],['4s',4,0],['3d',3,2],['4p',4,1]];
+function config(Z){const c=SUB.map(s=>({name:s[0],n:s[1],l:s[2],cap:2*(2*s[2]+1),e:0}));let left=Z;for(const s of c){const k=Math.min(left,s.cap);s.e=k;left-=k;}
+ if(Z===24||Z===29){c[5].e=1;c[6].e=Z===24?5:10;}return c;}
+function cfgStr(Z){return config(Z).filter(s=>s.e).map(s=>s.name+(s.e>1?'<sup>'+s.e+'</sup>':'')).join(' ');}
+function cfgTxt(Z){const sup='⁰¹²³⁴⁵⁶⁷⁸⁹';return config(Z).filter(s=>s.e).map(s=>s.name+String(s.e).split('').map(d=>sup[+d]).join('')).join(' ');}
+QO.station({
+slug:'pauli',
+short:'Pauli exclusion',
+lede:'No two electrons can share the same quantum state. That one rule forces electrons into shells, and the shells give us the periodic table and all of chemistry.',
+sceneLabel:'Electrons filling shells around a nucleus, two per orbital with opposite spins',
+params:{Z:6,mode:'pauli'},
+sym:{
+ n:{tex:'n',c:'#ffd166',name:'shell',tip:P=>`Outermost shell n = ${Math.max(...config(P.Z).filter(s=>s.e).map(s=>s.n))}`},
+ l:{tex:'\\ell',c:'#bba8ff',name:'subshell (s, p, d)',tip:()=>'s holds 2, p holds 6, d holds 10'},
+ ms:{tex:'m_s',c:'#38d9c6',name:'spin',tip:()=>'Spin up (+½) or down (−½): two per orbital'},
+ psi:{tex:'\\psi',c:'#ff6e5a',name:'two-electron wave function',tip:()=>'Must change sign when two electrons swap'}},
+controls:[{k:'Z',label:'Number of electrons (atomic number Z)',color:'#ffd166',min:1,max:36,step:1,fmt:Z=>`${Z}: ${ELN[Z-1]} (${EL[Z-1]})`}],
+buttons:[{id:'add',label:'Add an electron',hot:true,on:S=>S.set('Z',Math.min(36,S.P.Z+1))},{id:'rem',label:'Remove one',on:S=>S.set('Z',Math.max(1,S.P.Z-1))},{id:'ne',label:'Neon',on:S=>S.set('Z',10)},{id:'fe',label:'Iron',on:S=>S.set('Z',26)}],
+modes:{k:'mode',label:'Rule',opts:[['pauli','Pauli exclusion on'],['off','Switch it off']]},
+note:'Shells are drawn as spheres of increasing size; real orbitals overlap (Station 14). Coral electrons are spin up, teal are spin down. Chromium and copper break the simple filling order, as they do in reality.',
+plotH:96,plotLabel:'Orbital boxes: each box is one orbital, holding at most two opposite spins',
+camera:{az:.5,el:.4,r:15,target:[0,0,0],grid:false},
+sim(T,scene,S){
+ const P=S.P,RAD=[0,1.3,2.6,3.9,5.2],shells=[];
+ scene.add(new T.Mesh(new T.SphereGeometry(.45,24,16),new T.MeshBasicMaterial({color:0xff6e5a})));const nl=QO.label(T,'nucleus','#ffb4a8',.42);nl.position.set(0,.9,0);scene.add(nl);
+ for(let n=1;n<=4;n++){const m=new T.Mesh(new T.SphereGeometry(RAD[n],32,20),new T.MeshBasicMaterial({color:0x4a56a8,wireframe:true,transparent:true,opacity:.08}));scene.add(m);shells.push(m);}
+ const grp=[0,1,2,3,4].map(()=>{const g=new T.Group();scene.add(g);return g;});
+ const eGeo=new T.SphereGeometry(.17,14,10),up=new T.MeshBasicMaterial({color:0xff6e5a}),dn=new T.MeshBasicMaterial({color:0x38d9c6}),aGeo=new T.ConeGeometry(.08,.28,10);
+ function fib(i,N){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),t=i*2.39996;return new T.Vector3(r*Math.cos(t),y,r*Math.sin(t));}
+ function build(){grp.forEach(g=>g.clear());const off=P.mode==='off';const slots=[];
+  if(off){for(let i=0;i<P.Z;i++)slots.push({n:1,orb:i,N:Math.max(2,P.Z),spin:i%2?-1:1});}
+  else{const cfg=config(P.Z),idx=[0,0,0,0,0],tot=[0,1,4,9,16];cfg.forEach(s=>{const m=2*s.l+1;const occ=new Array(m).fill(0);for(let e=0;e<s.e;e++){const o=e%m,sp=e<m?1:-1;slots.push({n:s.n,orb:idx[s.n]+o,N:tot[s.n],spin:sp});}idx[s.n]+=m;});}
+  slots.forEach(sl=>{const d=fib(sl.orb,sl.N),p=d.clone().multiplyScalar(RAD[sl.n]),side=new T.Vector3(0,1,0).cross(d).normalize().multiplyScalar(.2*(sl.spin>0?1:-1));if(side.lengthSq()<1e-6)side.set(.2*sl.spin,0,0);
+   const e=new T.Mesh(eGeo,sl.spin>0?up:dn);e.position.copy(p).add(side);const a=new T.Mesh(aGeo,sl.spin>0?up:dn);a.position.copy(e.position).add(new T.Vector3(0,.3*sl.spin,0));if(sl.spin<0)a.rotation.z=Math.PI;grp[sl.n].add(e,a);});
+  shells.forEach((m,i)=>m.material.opacity=off?(i===0?.2:.04):(S.hl==='n'?.2:.08));S.dirty();chip();}
+ const chip=()=>S.chip(P.mode==='off'?`Without exclusion all ${P.Z} electrons pile into 1s, and every element would behave alike`:`${ELN[P.Z-1]}: ${cfgTxt(P.Z)}`);
+ build();
+ return {
+  param(){build();},
+  hl(k){shells.forEach(m=>m.material.opacity=k==='n'?.2:.08);},
+  update(dt,t){if(S.reduce)return;grp.forEach((g,i)=>{if(i)g.rotation.y=t*.25/i;});},
+  plot(g,W,H){const top=24;
+   if(P.mode==='off'){const bw=34,bh=34;QO.txt(g,'1s',16+bw/2,top-12,'#a3aed0','center');g.strokeStyle='#ff6e5a';g.lineWidth=1.5;g.strokeRect(16,top,bw,bh);QO.txt(g,`${P.Z} e⁻`,16+bw/2,top+bh/2,'#ff6e5a','center',13);
+    QO.txt(g,`${P.Z} electrons crammed into one orbital: forbidden in reality`,16+bw+14,top+bh/2,'#ff6e5a');return;}
+   const cfg=config(P.Z),last=cfg.map(c=>c.e>0).lastIndexOf(true),list=cfg.slice(0,last+1),nb=list.reduce((a,c)=>a+2*c.l+1,0),bw=Math.max(12,Math.min(26,(W-32-(list.length-1)*10)/Math.max(1,nb))),gap=Math.max(6,bw*.5),bh=Math.min(30,bw*1.25);let x=16;
+   for(const sub of list){const m=2*sub.l+1;QO.txt(g,sub.name,x+m*bw/2,top-12,'#a3aed0','center');
+    for(let o=0;o<m;o++){const bx=x+o*bw;g.strokeStyle='#4a56a8';g.lineWidth=1.2;g.strokeRect(bx,top,bw,bh);if(o<sub.e)QO.txt(g,'↑',bx+bw*.32,top+bh/2,'#ff6e5a','center',14);if(o+m<sub.e)QO.txt(g,'↓',bx+bw*.68,top+bh/2,'#38d9c6','center',14);}
+    x+=m*bw+gap;}
+   QO.txt(g,"Hund's rule: spread out with parallel spins before pairing up",16,top+bh+16,'#a3aed0');}};
+},
+live:P=>{const c=config(P.Z).filter(s=>s.e),nmax=Math.max(...c.map(s=>s.n)),val=c.filter(s=>s.n===nmax).reduce((a,s)=>a+s.e,0);return {el:ELN[P.Z-1],cfg:cfgTxt(P.Z),per:String(nmax),val:String(val)};},
+tour:[
+ {s:'Welcome to Station 16. In 1925 Wolfgang Pauli proposed a rule: no two electrons in an atom can share all their quantum numbers. Let\'s build atoms one electron at a time and watch what that rule does.',a:S=>{S.set('mode','pauli');S.set('Z',1);}},
+ {s:'Hydrogen has one electron, in the lowest orbital, 1s. Helium adds a second, with opposite spin. Now 1s is full: each orbital holds two electrons at most, one up and one down.',a:S=>S.set('Z',2)},
+ {s:'Lithium\'s third electron is forced out into the next shell. That lone outer electron is why lithium reacts so eagerly. Chemistry is about the outermost electrons.',a:S=>S.set('Z',3)},
+ {s:'Carry on to neon. The second shell fills completely, and neon, like helium, is an inert noble gas. Full shells are stable.',a:S=>S.set('Z',10)},
+ {s:'Then sodium starts the next shell with one outer electron, just like lithium. That repetition is the pattern of the periodic table.',a:S=>S.set('Z',11)},
+ {s:'Now switch exclusion off. Every electron drops into the lowest orbital. Atoms would shrink, there would be no shells, no periodic table, and no chemistry. Matter as we know it depends on this rule.',a:S=>{S.set('Z',11);S.set('mode','off');}},
+ {s:'Where does the rule come from? From the symmetry of identical particles. Open the maths tab.',a:S=>{S.set('mode','pauli');S.ping('maths');}}],
+maths:[String.raw`
+<h3>The rule</h3>
+<p>Each electron in an atom is labelled by four quantum numbers: $\Kn$, $\Kl$, $m_\ell$ and $\Kms$. No two electrons can have all four the same.</p>
+<p>A subshell with angular momentum $\Kl$ has $2\Kl+1$ orbitals, each holding two electrons ($\Kms=\pm\tfrac12$):</p>
+$$\text{s: }2,\qquad\text{p: }6,\qquad\text{d: }10,\qquad\text{shell }\Kn:\ 2\Kn^2$$
+<div class="live"><b data-live="el"></b>: <b data-live="cfg"></b>. Outer shell $\Kn$ = <b data-live="per"></b>, holding <b data-live="val"></b> electron(s).</div>`,
+String.raw`
+<h3>Why the filling order is 1s, 2s, 2p, 3s, 3p, 4s, 3d</h3>
+<p>In hydrogen, energy depends only on $\Kn$. In bigger atoms, inner electrons screen the nucleus. Orbitals with small $\Kl$ penetrate closer to the nucleus and feel more of its charge, so 2s lies below 2p and 4s fills before 3d (the Madelung or $\Kn+\Kl$ rule). Chromium and copper are exceptions, because half-filled and filled d subshells are especially stable.</p>
+<h3>Hund's rule</h3>
+<p>Within a subshell, electrons first occupy separate orbitals with parallel spins. Electrons with parallel spin must have an antisymmetric spatial wave function, which keeps them apart and lowers their repulsion.</p>`,
+String.raw`
+<h3>Antisymmetry and the Slater determinant</h3>
+<p>Identical fermions must have a wave function that changes sign when any two are swapped:</p>
+$$\Kpsi(x_2,x_1)=-\Kpsi(x_1,x_2)$$
+<p>For electrons in single-particle states $\phi_a$ and $\phi_b$ (each including spin) this is a determinant:</p>
+$$\Kpsi(x_1,x_2)=\frac{1}{\sqrt2}\begin{vmatrix}\phi_a(x_1)&\phi_b(x_1)\\\phi_a(x_2)&\phi_b(x_2)\end{vmatrix}$$
+<p>If $a=b$, two columns are equal and the determinant vanishes. That is the exclusion principle.</p>
+<h3>Spin and statistics</h3>
+<p>Relativistic quantum field theory proves that half-integer spin particles must be antisymmetric (fermions) and integer spin particles symmetric (bosons).</p>
+<h3>Degeneracy pressure</h3>
+<p>Squeeze electrons together and exclusion forces them into ever higher momentum states, giving a pressure $P\propto\frac{\hbar^2}{m_e}n^{5/3}$ that exists even at absolute zero. It holds up white dwarf stars, up to the Chandrasekhar limit of about 1.4 solar masses.</p>`],
+deriveTitle:'Exclusion from antisymmetry',
+derive:[
+ {t:String.raw`Two identical electrons occupy single-particle states $\phi_a$ and $\phi_b$. A simple product $\phi_a(x_1)\phi_b(x_2)$ treats them as distinguishable, which they are not.`},
+ {t:'For fermions we need a combination that flips sign when the electrons swap:',m:String.raw`\Kpsi(x_1,x_2)=\frac{1}{\sqrt2}\big[\phi_a(x_1)\phi_b(x_2)-\phi_b(x_1)\phi_a(x_2)\big]`},
+ {t:String.raw`Check: swapping $x_1\leftrightarrow x_2$ exchanges the two terms, so $\Kpsi\to-\Kpsi$.`,m:String.raw`\Kpsi(x_2,x_1)=-\Kpsi(x_1,x_2)`},
+ {t:String.raw`Your turn. Put both electrons in the same state, $a=b$. What is $\Kpsi$?`,q:{o:['Zero everywhere','Twice as large','Unchanged'],a:0,ok:'Right. The two terms cancel exactly. A state that is zero everywhere has no probability at all: the configuration cannot exist.',no:'Not quite. With $a=b$ the two terms in the bracket are identical, and they are subtracted.'}},
+ {t:String.raw`So no two electrons can share a state. With spin included, each spatial orbital can hold two: one with $\Kms=+\tfrac12$ and one with $\Kms=-\tfrac12$.`,m:String.raw`\phi_a=\phi_b\ \Rightarrow\ \Kpsi\equiv0`}],
+myths:[
+ ['"Exclusion is a force that pushes electrons apart"','It is not a force in the usual sense. It is a constraint on which states exist. Its effects can look like a repulsion (as in degeneracy pressure), but no field carries it.'],
+ ['"Electrons fill shells strictly in order of n"','In multi-electron atoms 4s fills before 3d, and there are exceptions like chromium and copper.'],
+ ['"Two electrons can\'t be in the same place"','Two electrons with opposite spins can share the same spatial orbital. What is forbidden is identical complete quantum states.']],
+quiz:[
+ {q:'How many electrons can one orbital hold?',o:['1','2','8'],a:1,e:'Two, with opposite spins.'},
+ {q:'How many electrons fill a p subshell?',o:['2','6','10'],a:1,e:'Three orbitals, two electrons each.'},
+ {q:'What is sodium\'s electron configuration (Z = 11)?',o:['1s² 2s² 2p⁷','1s² 2s² 2p⁶ 3s¹','1s² 2s² 2p⁶ 3p¹'],a:1,e:'2p holds only six, so the eleventh electron starts the third shell in 3s.'},
+ {q:'If two fermions were in the same state, the antisymmetric wave function would be…',o:['zero','doubled','unchanged'],a:0,e:'The two terms cancel.'},
+ {q:'Why are helium and neon unreactive?',o:['Their outer shells are full','They have no electrons','Their nuclei are neutral'],a:0,e:'Filled shells are especially stable.'}]
+});
+</script>
+</body>
+</html>

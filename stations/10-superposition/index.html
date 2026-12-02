@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'superposition',
+lede:'A quantum system can be in a blend of two states at once. Every such blend is a point on a sphere, and the point decides the odds of each measurement outcome.',
+sceneLabel:'A Bloch sphere showing a two-state quantum system',
+params:{th:1.5708,ph:0,basis:'z'},
+sym:{
+ a:{tex:'\\alpha',c:'#ff6e5a',name:'amplitude of |0⟩',tip:P=>`α = cos(θ/2) = ${Math.cos(P.th/2).toFixed(3)}`},
+ b:{tex:'\\beta',c:'#bba8ff',name:'amplitude of |1⟩',tip:P=>`β = e^{iφ} sin(θ/2), |β| = ${Math.sin(P.th/2).toFixed(3)}`},
+ th:{tex:'\\theta',c:'#ffd166',name:'polar angle',tip:P=>`θ = ${(P.th*180/Math.PI).toFixed(0)}°`},
+ ph:{tex:'\\varphi',c:'#38d9c6',name:'relative phase',tip:P=>`φ = ${(P.ph*180/Math.PI).toFixed(0)}°`}},
+controls:[
+ {k:'th',sym:'th',label:'polar angle',min:0,max:3.1416,step:.01,fmt:v=>(v*180/Math.PI).toFixed(0)+'°'},
+ {k:'ph',sym:'ph',label:'relative phase',min:0,max:6.2832,step:.01,fmt:v=>(v*180/Math.PI).toFixed(0)+'°'},
+ {k:'basis',label:'Measure along',type:'select',opts:[['z','z axis: |0⟩ or |1⟩'],['x','x axis: |+⟩ or |−⟩'],['y','y axis: |+i⟩ or |−i⟩']]}],
+buttons:[{id:'m1',label:'Measure once',hot:true,on:S=>S.measure(1)},{id:'m500',label:'Measure 500',on:S=>S.measure(500)},{id:'c',label:'Clear counts',on:S=>S.clear()}],
+note:'Each measurement uses a freshly prepared copy of the same state, so the counts show the probabilities. A spin-½ particle, a photon\'s polarisation and a qubit all work this way.',
+plotH:104,plotLabel:'Outcome counts (bars) against the predicted probabilities (lines)',
+camera:{az:.6,el:.35,r:10.5,target:[0,0,0],grid:false},
+sim(T,scene,S){
+ const P=S.P,B=QO.bloch(T,3);scene.add(B);const V=B.V;
+ const AX={z:[0,0,1],x:[1,0,0],y:[0,1,0]},LB={z:['|0⟩','|1⟩'],x:['|+⟩','|−⟩'],y:['|+i⟩','|−i⟩']};
+ const mrod=QO.rod(T,new T.Vector3(0,-4.2,0),new T.Vector3(0,4.2,0),.05,0xff9bd2,.5);scene.add(mrod);
+ const ghost=QO.arrow(T,0xffffff,.06);ghost.mat.opacity=0;scene.add(ghost);
+ const arcs=new T.Group();scene.add(arcs);
+ const counts=[0,0];let pend=0,acc=0,fl=0;
+ const r=()=>[Math.sin(P.th)*Math.cos(P.ph),Math.sin(P.th)*Math.sin(P.ph),Math.cos(P.th)];
+ const pPlus=()=>{const v=r(),n=AX[P.basis];return (1+v[0]*n[0]+v[1]*n[1]+v[2]*n[2])/2;};
+ function axis(){const n=AX[P.basis],d=V(n[0],n[1],n[2]).normalize();mrod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d);}
+ function arcUp(){arcs.clear();const R=1.4;if(S.hl==='th'){const pts=[];for(let i=0;i<=30;i++){const a=P.th*i/30;pts.push(V(R*Math.sin(a)*Math.cos(P.ph),R*Math.sin(a)*Math.sin(P.ph),R*Math.cos(a)));}for(let i=0;i<30;i++)arcs.add(QO.rod(T,pts[i],pts[i+1],.035,0xffd166));}
+  if(S.hl==='ph'){const pts=[];for(let i=0;i<=30;i++){const a=P.ph*i/30;pts.push(V(R*Math.cos(a),R*Math.sin(a),0));}for(let i=0;i<30;i++)arcs.add(QO.rod(T,pts[i],pts[i+1],.035,0x38d9c6));}}
+ function set(){const v=r();B.set(v[0],v[1],v[2]);axis();arcUp();}
+ function one(){const up=Math.random()<pPlus();counts[up?0:1]++;const n=AX[P.basis],s=up?1:-1;ghost.set(V(n[0]*s,n[1]*s,n[2]*s).multiplyScalar(3));ghost.mat.opacity=1;fl=1;S.dirty();}
+ S.measure=n=>{pend+=n;};S.clear=()=>{counts[0]=counts[1]=0;S.dirty();chip();};
+ const chip=()=>{const a=Math.cos(P.th/2),b=Math.sin(P.th/2);S.chip(`|ψ⟩ = ${a.toFixed(2)}|0⟩ + ${b.toFixed(2)}e^{i${(P.ph*180/Math.PI).toFixed(0)}°}|1⟩`);};
+ set();chip();
+ return {
+  param(k){if(k==='basis'){counts[0]=counts[1]=0;}else{counts[0]=counts[1]=0;}set();chip();S.dirty();},
+  hl(){arcUp();},
+  update(dt){if(pend>0){acc+=dt*(pend>1?300:1000);while(acc>=1&&pend>0){acc--;pend--;one();}}else acc=0;if(fl>0){fl=Math.max(0,fl-dt*1.5);ghost.mat.opacity=fl;}},
+  plot(g,W,H){const top=16,base=H-20,p=pPlus(),tot=counts[0]+counts[1],cw=Math.min(140,(W-60)/2.6),x0=W/2-cw-20,x1=W/2+20;
+   [[x0,counts[0],p,LB[P.basis][0]],[x1,counts[1],1-p,LB[P.basis][1]]].forEach(([x,c,pr,lab])=>{const fr=tot?c/tot:0;g.fillStyle='rgba(255,155,210,.65)';g.fillRect(x,base-fr*(base-top),cw,fr*(base-top));
+    QO.line(g,[[x-6,base-pr*(base-top)],[x+cw+6,base-pr*(base-top)]],'#eaf0ff',2);QO.txt(g,`${lab}: ${tot?c:'–'}  (predicted ${(pr*100).toFixed(1)}%)`,x+cw/2,base+11,'#eaf0ff','center');});
+   QO.line(g,[[x0-20,base],[x1+cw+20,base]],'#3a4680');QO.txt(g,tot?`${tot} measurements`:'Press Measure',W-12,top,'#a3aed0','right');}};
+},
+live:P=>{const a=Math.cos(P.th/2),b=Math.sin(P.th/2);return {a:a.toFixed(3),b:b.toFixed(3),p0:(a*a*100).toFixed(1)+'%',p1:(b*b*100).toFixed(1)+'%',px:((1+Math.sin(P.th)*Math.cos(P.ph))/2*100).toFixed(1)+'%'};},
+tour:[
+ {s:'Welcome to Station 10. Many quantum systems have just two basic states, like spin up and spin down. Call them zero and one. Quantum mechanics also allows every blend in between.',a:S=>{S.set('th',0);S.set('ph',0);S.set('basis','z');}},
+ {s:'Right now the arrow points straight up: the state is definitely zero. Measure along z and you get zero every single time.',a:S=>S.measure(200)},
+ {s:'Tip the arrow down to the equator. This is an equal superposition of zero and one. It isn\'t secretly one or the other. Measure along z and you get each about half the time.',a:S=>{S.set('th',Math.PI/2);S.measure(400);}},
+ {s:'But measure the same state along x, and you get plus every time. This state has a definite answer to a different question. A superposition is a perfectly definite state in its own right.',a:S=>{S.set('basis','x');S.measure(300);}},
+ {s:'Now turn the phase angle around the equator. Along z the odds never change, but along x they do. The relative phase is real physics, invisible in one basis and decisive in another.',a:S=>{S.set('ph',Math.PI);S.measure(300);}},
+ {s:'Any point on this sphere is a valid state, and the probability of each result depends on the angle between the arrow and the measuring axis. Open the maths tab.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>A blend of two states</h3>
+$$|\psi\rangle=\Ka|0\rangle+\Kb|1\rangle,\qquad|\Ka|^2+|\Kb|^2=1$$
+<p>Measure in the $|0\rangle,|1\rangle$ basis and you get 0 with probability $|\Ka|^2$ and 1 with probability $|\Kb|^2$.</p>
+<div class="live">Here $\Ka$ = <b data-live="a"></b> and $|\Kb|$ = <b data-live="b"></b>, so P(0) = <b data-live="p0"></b> and P(1) = <b data-live="p1"></b>.</div>`,
+String.raw`
+<h3>The Bloch sphere</h3>
+<p>An overall phase is unobservable, and normalisation removes one more number. Two real angles are left:</p>
+$$|\psi\rangle=\cos\frac{\Kth}{2}\,|0\rangle+e^{i\Kph}\sin\frac{\Kth}{2}\,|1\rangle$$
+<p>These are the polar and azimuthal angles of the arrow. Opposite points on the sphere are orthogonal states, which is why the angles are halved.</p>
+<h3>Probabilities along any axis</h3>
+<p>Measuring along unit vector $\hat n$, the chance of the "+" result is</p>
+$$P(+\hat n)=\frac{1+\vec r\cdot\hat n}{2}=\cos^2\frac{\gamma}{2}$$
+<p>where $\gamma$ is the angle between the state's arrow $\vec r$ and $\hat n$. For your state, P(+) along x is <b data-live="px"></b>.</p>`,
+String.raw`
+<h3>Density matrices and Pauli operators</h3>
+<p>Every state of a two-level system, pure or mixed, can be written</p>
+$$\rho=\tfrac12\left(I+\vec r\cdot\vec\sigma\right),\qquad \sigma_x=\begin{pmatrix}0&1\\1&0\end{pmatrix},\ \sigma_y=\begin{pmatrix}0&-i\\i&0\end{pmatrix},\ \sigma_z=\begin{pmatrix}1&0\\0&-1\end{pmatrix}$$
+<p>Pure states have $|\vec r|=1$ and sit on the surface. Mixed states sit inside, which is where decoherence (Station 19) drags them.</p>
+<p>Expectation values are the arrow's coordinates: $\langle\sigma_i\rangle=\mathrm{Tr}(\rho\sigma_i)=r_i$.</p>
+<h3>Superposition is basis-dependent</h3>
+<p>$|+\rangle=(|0\rangle+|1\rangle)/\sqrt2$ is a superposition in the $z$ basis but a definite state in the $x$ basis. "Being in superposition" is always relative to a choice of measurement.</p>`],
+deriveTitle:'Two angles are enough',
+derive:[
+ {t:'A general state has two complex amplitudes, which is four real numbers:',m:String.raw`|\psi\rangle=a e^{i\chi_a}|0\rangle+b e^{i\chi_b}|1\rangle,\quad a,b\ge0`},
+ {t:String.raw`An overall phase is unobservable, so multiply by $e^{-i\chi_a}$ and keep only the relative phase $\Kph=\chi_b-\chi_a$:`,m:String.raw`|\psi\rangle=a|0\rangle+b e^{i\Kph}|1\rangle`},
+ {t:'Normalisation says $a^2+b^2=1$. Any two non-negative numbers like that can be written as a cosine and a sine.',m:String.raw`a=\cos\frac{\Kth}{2},\quad b=\sin\frac{\Kth}{2},\quad 0\le\Kth\le\pi`},
+ {t:String.raw`Your turn. Which value of $\Kth$ gives an equal superposition, with P(0) = P(1) = ½?`,q:{o:['$\\theta=\\pi/2$','$\\theta=\\pi/4$','$\\theta=\\pi$'],a:0,ok:'Right: $\\cos^2(\\pi/4)=\\tfrac12$. The equator holds every equal superposition.',no:'Not quite. You need $\\cos^2(\\theta/2)=\\tfrac12$, so $\\theta/2=\\pi/4$.'}},
+ {t:String.raw`Two angles, $\Kth$ and $\Kph$: one point on a sphere for every possible state.`,m:String.raw`\vec r=(\sin\Kth\cos\Kph,\ \sin\Kth\sin\Kph,\ \cos\Kth)`}],
+myths:[
+ ['"In superposition it is really one or the other and we just don\'t know"','That would be a mixed state, at the centre of the sphere. A superposition on the surface gives definite results along some other axis, which a coin-flip mixture never does.'],
+ ['"Superposition means it is in both states at the same time, literally"','It is one definite state, $|\\psi\\rangle$. Whether it "is in both" depends on which basis you describe it in.'],
+ ['"The phase φ doesn\'t matter"','An overall phase doesn\'t. The relative phase between the two parts changes the results of $x$ and $y$ measurements.']],
+quiz:[
+ {q:'For $|\\psi\\rangle=\\tfrac{1}{\\sqrt2}(|0\\rangle+|1\\rangle)$, what is P(1) in the $z$ basis?',o:['0','½','1'],a:1,e:'$|1/\\sqrt2|^2=\\tfrac12$.'},
+ {q:'The same state measured along $x$ gives "+"…',o:['half the time','every time','never'],a:1,e:'It is $|+\\rangle$, the "+" state along $x$.'},
+ {q:'Where on the Bloch sphere is $|1\\rangle$?',o:['North pole','South pole','On the equator'],a:1,e:'$\\theta=\\pi$ is the south pole.'},
+ {q:'Changing only $\\varphi$ changes the probabilities for…',o:['$z$ measurements','$x$ and $y$ measurements','no measurement'],a:1,e:'$P(0)$ and $P(1)$ depend only on $\\theta$.'},
+ {q:'Points inside the Bloch sphere represent…',o:['impossible states','mixed states','superpositions with larger amplitudes'],a:1,e:'Pure states are on the surface; mixtures are inside.'}]
+});
+</script>
+</body>
+</html>

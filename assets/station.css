@@ -1,0 +1,123 @@
+/* VOICE everyday learning, a little theatrical: a night-time observatory
+   IDEA each station is a lab bench in a dark room with a holographic guide
+   PICTURE the live 3D experiment, sticky beside the maths
+   COLOUR deep night ground; each station gives its symbols their own colours
+   TYPE Outfit display + IBM Plex Sans text, KaTeX MathML for equations
+   LAYOUT laptop: scene + controls left (sticky), tabbed guide/maths/quiz right; phone: title, sticky scene, controls, tabs */
+:root{color-scheme:dark;--bg:#080b1c;--bg2:#0e1330;--panel:#121839;--line:rgba(220,230,255,.13);--ink:#eaf0ff;--mute:#a3aed0;--coral:#ff6e5a;--teal:#38d9c6;--lilac:#bba8ff;--sun:#ffd166;--pink:#ff9bd2;--ice:#eaf0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sun)}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.2vw,48px);font-weight:800}
+h2{font-size:24px;font-weight:700}
+h3{font-size:18px;font-weight:700;margin:20px 0 6px}
+p{margin:.5em 0}
+button,select{font:inherit;color:inherit}
+.wrap{max-width:1360px;margin:0 auto;padding:0 max(16px,3vw)}
+.top{padding-top:18px;padding-bottom:6px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.brand{font-family:Outfit;font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.brand svg{width:26px;height:26px}
+.journey{display:flex;gap:3px;align-items:center;flex:1 1 320px;max-width:560px}
+.journey a{flex:1;height:8px;border-radius:2px;background:#1d2550;display:block}
+.journey a:hover{background:#4a56a8}
+.journey a.done{background:#2f8f86}
+.journey a.now{background:var(--coral);height:12px;box-shadow:0 0 12px var(--coral)}
+.jl{font-size:13px;color:var(--mute);white-space:nowrap}
+.head{padding-top:14px;padding-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+.head p{color:var(--mute);max-width:62ch;margin:6px 0 0}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;background:#121839}
+.nav a:hover{background:#232c66}
+.app{display:grid;gap:20px;padding-bottom:48px}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start}.left{position:sticky;top:12px}}
+.scene{position:relative;height:clamp(380px,60vh,620px);border-radius:16px;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#141c48,#070a18 70%);border:1px solid var(--line)}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:pan-y;cursor:grab}
+#gl:active{cursor:grabbing}
+#plot{top:auto;bottom:0;pointer-events:none}
+.cap{position:absolute;left:12px;top:12px;max-width:min(62%,440px);display:flex;gap:10px;align-items:flex-start;background:rgba(8,11,28,.8);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;font-size:14px;line-height:1.4;backdrop-filter:blur(6px)}
+.cap svg{width:40px;height:48px;flex:none}
+.chips{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:45%}
+.chip{background:rgba(8,11,28,.82);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;text-align:right}
+.chip:empty{display:none}
+.chip[hidden]{display:none}
+.hint{position:absolute;right:12px;font-size:13px;color:var(--mute);max-width:38%;text-align:right}
+.plotlab{position:absolute;left:12px;font-size:13px;color:var(--mute);max-width:58%}
+#glfail[hidden]{display:none}
+#glfail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+.ctrl{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#1a2150;cursor:pointer;font-weight:600}
+.btn:hover{background:#232c66}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.tab:focus-visible,.seg button:focus-visible,input:focus-visible,select:focus-visible,[data-h]:focus-visible,.nav a:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.btn.hot{background:var(--coral);border-color:var(--coral);color:#1a0905}
+.btn[aria-pressed=true]{background:#3b1f2a;border-color:var(--coral)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:auto;flex-wrap:wrap}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;cursor:pointer;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#2a3370;color:var(--ink)}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 20px;margin-top:12px}
+.sl label{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.sl b{font-weight:600;white-space:nowrap}
+.sl i{font-style:italic;font-family:"STIX Two Math","Cambria Math",serif;font-weight:700;font-size:17px}
+.sl select{width:100%;min-height:44px;margin-top:4px;border-radius:10px;border:1px solid var(--line);background:#1a2150;padding:0 10px;font-size:16px}
+input[type=range]{width:100%;height:32px;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer;--c:var(--coral)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c),#2a3370)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c),#2a3370)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);border:4px solid var(--c);margin-top:-8px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:4px solid var(--c)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-height:48px;padding:0 12px;font-size:15px;border:0;background:transparent;color:var(--mute);cursor:pointer;font-weight:600;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--coral)}
+.tab.ping{color:var(--sun)}
+.pane{padding:18px 20px 24px}
+.pane[hidden]{display:none}
+.prof{display:flex;gap:16px;align-items:flex-end}
+.prof svg{width:112px;height:140px;flex:none}
+.bubble{position:relative;background:#1a2150;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:16px;min-height:120px;flex:1}
+.who{font-family:Outfit;font-weight:700;margin-bottom:4px}
+.who small{font-family:"IBM Plex Sans";font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+.dots{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+.dots span{width:22px;height:5px;border-radius:3px;background:#2a3370}
+.dots span.on{background:var(--coral)}
+.mouth{transform-box:fill-box;transform-origin:center}
+.speaking .mouth{animation:talk .22s ease-in-out infinite alternate}
+@keyframes talk{to{transform:scaleY(3.2)}}
+.float{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.float,.speaking .mouth{animation:none}}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math;font-size:1.15em}
+.eq{background:#0b1030;border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:10px 0;overflow-x:auto;overflow-y:hidden}
+.eq math{font-size:20px;margin:6px 0}
+.eq code,.pane code{font-size:14px;color:var(--mute)}
+[data-h]{cursor:pointer}
+.hl{background:rgba(255,209,102,.2);border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.legend button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#161c44;cursor:pointer;font-size:14px}
+.legend button math{font-size:17px;margin-right:4px}
+.depth{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.depth button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);cursor:pointer;font-weight:600}
+.depth button[aria-pressed=true]{background:#2a3370;color:var(--ink);border-color:#4a56a8}
+.live{background:#1a1a3a;border-left:3px solid var(--sun);border-radius:6px;padding:8px 12px;font-size:15px;margin:10px 0}
+.live b{white-space:nowrap}
+.steps{list-style:none;padding:0;margin:12px 0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:10px 0 10px 40px;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:12px;width:28px;height:28px;border-radius:50%;background:#2a3370;display:grid;place-items:center;font-size:13px;font-weight:600}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.opts button{min-height:44px;padding:4px 14px;border-radius:10px;border:1px solid var(--line);background:#161c44;cursor:pointer;text-align:left}
+.opts button.right{border-color:var(--teal);background:#0f3a3a}
+.opts button.wrong{border-color:var(--coral);background:#3a1515}
+.fb{font-size:14px;margin-top:6px;color:var(--mute)}
+.myth{border-top:1px solid var(--line);padding:12px 0}
+.myth h3{margin-top:0}
+.q{border-top:1px solid var(--line);padding:14px 0}
+.q p{margin:0 0 4px;font-weight:600}
+.score{font-family:Outfit;font-size:20px;font-weight:700;margin:8px 0}
+.foot{color:var(--mute);font-size:13px;padding-bottom:28px}
+@media(max-width:899px){.left{display:contents}.scene{position:sticky;top:0;z-index:5;height:46svh;min-height:300px;border-radius:0 0 14px 14px;margin:0 calc(-1*max(16px,3vw))}.ctrl{margin-top:0}.hint{display:none}}
+@media(max-width:600px){.cap{max-width:calc(100% - 24px);font-size:13px}.cap svg{display:none}.chips{top:auto;bottom:calc(var(--ph,0px) + 8px);max-width:70%}.seg{margin-left:0}.prof svg{width:80px;height:100px}.eq math{font-size:18px}.plotlab{display:none}}

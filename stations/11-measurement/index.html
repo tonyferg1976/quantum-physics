@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+QO.station({
+slug:'measurement',
+short:'Measurement and collapse',
+lede:'Between measurements a quantum state evolves smoothly. Measure it and you get one definite result, and the state jumps to match. Try it on a particle in a box.',
+sceneLabel:'A particle in a box in a superposition, collapsing when measured',
+params:{c1:1,c2:1,c3:.6},
+sym:{
+ c:{tex:'c_n',c:'#ffd166',name:'amplitude of level n',tip:P=>{const s=Math.hypot(P.c1,P.c2,P.c3)||1;return `|c₁|² = ${(P.c1*P.c1/s/s).toFixed(2)}, |c₂|² = ${(P.c2*P.c2/s/s).toFixed(2)}, |c₃|² = ${(P.c3*P.c3/s/s).toFixed(2)}`;}},
+ Psi:{tex:'\\Psi',c:'#ff6e5a',name:'state',tip:()=>'The current state of the particle'},
+ n:{tex:'n',c:'#38d9c6',name:'energy level',tip:()=>'Energy eigenstates ψₙ of the box'},
+ x:{tex:'x',c:'#bba8ff',name:'position',tip:()=>'A position measurement collapses ψ to a narrow spike'}},
+controls:[
+ {k:'c1',sym:'c',label:'weight of level 1',min:0,max:1,step:.01,fmt:v=>v.toFixed(2)},
+ {k:'c2',sym:'c',label:'weight of level 2',min:0,max:1,step:.01,fmt:v=>v.toFixed(2)},
+ {k:'c3',sym:'c',label:'weight of level 3',min:0,max:1,step:.01,fmt:v=>v.toFixed(2)}],
+buttons:[{id:'mE',label:'Measure energy',hot:true,on:S=>S.mE()},{id:'mX',label:'Measure position',on:S=>S.mX()},{id:'prep',label:'Prepare again',on:S=>S.prep()},{id:'stats',label:'Energy × 300',on:S=>S.stats()}],
+note:'The weights are normalised automatically. "Energy × 300" prepares 300 fresh copies of the superposition and measures each once.',
+plotH:104,plotLabel:'Energy results from fresh copies (bars) against |cₙ|² (lines)',
+camera:{az:.3,el:.3,r:12,target:[0,1.7,-.6]},
+sim(T,scene,S){
+ const P=S.P,N=300,W=8,NM=24,xs=[],re=new Float64Array(N),im=new Float64Array(N),rho=new Float64Array(N),om=.55;for(let i=0;i<N;i++)xs.push(-W/2+W*i/(N-1));
+ const basis=[];for(let n=1;n<=NM;n++){const b=new Float64Array(N);for(let i=0;i<N;i++)b[i]=Math.sqrt(2/W)*Math.sin(n*Math.PI*(xs[i]+W/2)/W);basis.push(b);}
+ const rib=QO.ribbon(T,N);scene.add(rib);const fill=QO.fill(T,N,0xffd166,-2,.45);scene.add(fill);
+ const wallM=new T.MeshStandardMaterial({color:0x3a4680,metalness:.5,roughness:.4});[-1,1].forEach(s=>{const m=new T.Mesh(new T.BoxGeometry(.3,4.4,5),wallM);m.position.set(s*(W/2+.15),2.2,-.5);scene.add(m);});
+ scene.add(QO.rod(T,new T.Vector3(-W/2,2,0),new T.Vector3(W/2,2,0),.012,0x4a56a8));
+ const flash=new T.Mesh(new T.SphereGeometry(.25,18,12),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));scene.add(flash);
+ const beam=QO.rod(T,new T.Vector3(0,0,0),new T.Vector3(0,4.4,0),.08,0xbba8ff,0);scene.add(beam);
+ let cr=new Float64Array(NM),ci=new Float64Array(NM),t=0,state='prepared',fl=0;const counts=new Array(6).fill(0);
+ const w=()=>{const s=Math.hypot(P.c1,P.c2,P.c3)||1;return [P.c1/s,P.c2/s,P.c3/s];};
+ function prep(){cr.fill(0);ci.fill(0);const c=w();c.forEach((v,i)=>cr[i]=v);if(!P.c1&&!P.c2&&!P.c3)cr[0]=1;t=0;state='prepared';chip();}
+ function eig(n){cr.fill(0);ci.fill(0);cr[n-1]=1;t=0;}
+ function draw(){let mx=0;for(let i=0;i<N;i++){let r=0,m=0;for(let n=0;n<NM;n++){if(!cr[n]&&!ci[n])continue;const E=(n+1)*(n+1)*om*t,c=Math.cos(E),s=Math.sin(E),ar=cr[n]*c+ci[n]*s,ai=ci[n]*c-cr[n]*s;r+=ar*basis[n][i];m+=ai*basis[n][i];}re[i]=r;im[i]=m;rho[i]=r*r+m*m;}
+  rib.update(xs,re,im,state==='position'?1.2:3.2,2);fill.update(xs,rho,state==='position'?1.4:3.4);}
+ function probs(){const p=[];let s=0;for(let n=0;n<NM;n++){const v=cr[n]*cr[n]+ci[n]*ci[n];p.push(v);s+=v;}return p.map(v=>v/s);}
+ S.mE=()=>{const p=probs();let u=Math.random(),n=0;while(n<NM-1&&u>p[n]){u-=p[n];n++;}// evolve phases don't change |c|²
+  eig(n+1);state='E'+(n+1);fl=1;flash.position.set(0,3.6,0);chip();};
+ S.mX=()=>{draw();const dx=W/(N-1);let s=0;for(let i=0;i<N;i++)s+=rho[i];let u=Math.random()*s,i=0;while(i<N-1&&u>rho[i]){u-=rho[i];i++;}const x0=xs[i],sg=.3;
+  for(let n=0;n<NM;n++){let v=0;for(let j=0;j<N;j++){const g=Math.exp(-((xs[j]-x0)**2)/(4*sg*sg));v+=basis[n][j]*g*dx;}cr[n]=v;ci[n]=0;}
+  const nn=Math.sqrt(cr.reduce((a,v)=>a+v*v,0));for(let n=0;n<NM;n++)cr[n]/=nn;t=0;state='position';beam.position.x=x0;beam.material.opacity=.8;fl=1;flash.position.set(x0,2,0);chip();};
+ S.prep=()=>{prep();};
+ S.stats=()=>{const p=w().map(v=>v*v);for(let k=0;k<300;k++){let u=Math.random(),n=0;while(n<2&&u>p[n]){u-=p[n];n++;}counts[n]++;}S.dirty();};
+ const chip=()=>S.chip(state==='prepared'?'Prepared: a superposition of levels 1, 2 and 3':state==='position'?'Position measured: the state collapsed to a narrow spike, which now spreads out':`Energy measured: level ${state.slice(1)}. Measure energy again and you get the same answer.`);
+ prep();
+ return {
+  param(){prep();counts.fill(0);S.dirty();},
+  hl(k){fill.material.opacity=k==='Psi'?.7:.45;},
+  update(dt){t+=S.reduce?0:dt*(state==='position'?.12:1);draw();if(fl>0){fl=Math.max(0,fl-dt*1.2);flash.material.opacity=fl;beam.material.opacity=fl*.8;}},
+  plot(g,W2,H){const top=16,base=H-20,p=w().map(v=>v*v),tot=counts.reduce((a,b)=>a+b,0),cw=Math.min(90,(W2-80)/4),gap=cw*.5,x0=(W2-(3*cw+2*gap))/2;
+   for(let k=0;k<3;k++){const x=x0+k*(cw+gap),fr=tot?counts[k]/tot:0;g.fillStyle='rgba(56,217,198,.6)';g.fillRect(x,base-fr*(base-top),cw,fr*(base-top));
+    QO.line(g,[[x-5,base-p[k]*(base-top)],[x+cw+5,base-p[k]*(base-top)]],'#ffd166',2);QO.txt(g,`n=${k+1}: ${tot?counts[k]:'–'}`,x+cw/2,base+11,'#eaf0ff','center');}
+   QO.line(g,[[x0-20,base],[x0+3*cw+2*gap+20,base]],'#3a4680');QO.txt(g,tot?`${tot} fresh copies measured`:'Press Energy × 300',12,top,'#a3aed0');}};
+},
+live:P=>{const s=Math.hypot(P.c1,P.c2,P.c3)||1,p=[P.c1,P.c2,P.c3].map(v=>(v/s)**2);return {p1:p[0].toFixed(2),p2:p[1].toFixed(2),p3:p[2].toFixed(2),E:(p[0]*1+p[1]*4+p[2]*9).toFixed(2)};},
+tour:[
+ {s:'Welcome to Station 11. Quantum states change in two very different ways. Smoothly, by the Schrödinger equation, and suddenly, when they are measured. This station is about the second.',a:S=>{S.set('c1',1);S.set('c2',1);S.set('c3',.6);S.prep();}},
+ {s:'Here is a particle in a box, prepared in a blend of the three lowest energy levels. Because the levels beat against each other, the probability sloshes around.'},
+ {s:'Now measure its energy. The result is one definite level, chosen at random, and the state instantly becomes that level. The sloshing stops.',a:S=>S.mE()},
+ {s:'Measure again straight away and you get the same answer every time. Measurement leaves the system in a state where the result is certain.',a:S=>S.mE()},
+ {s:'Which level you get is random, but the odds are not. Measure three hundred fresh copies and the counts match the squared amplitudes.',a:S=>{S.prep();S.stats();}},
+ {s:'Measuring position is different. The state collapses to a narrow spike where the particle was found. A spike contains many energies, so it immediately spreads out and bounces around.',a:S=>{S.prep();setTimeout(()=>S.mX(),600);}},
+ {s:'What a measurement really is, and why it is random, is still argued about. Open the maths tab for the rules everyone agrees on.',a:S=>S.ping('maths')}],
+maths:[String.raw`
+<h3>The measurement rules</h3>
+<p>Write the state as a sum of energy levels:</p>
+$$\KPsi=c_1\psi_1+c_2\psi_2+c_3\psi_3$$
+<p>Measuring energy gives level $\Kn$ with probability $|\Kc|^2$, and afterwards the state <i>is</i> $\psi_{\Kn}$.</p>
+<div class="live">Your state: P(1) = <b data-live="p1"></b>, P(2) = <b data-live="p2"></b>, P(3) = <b data-live="p3"></b>. The average energy is <b data-live="E"></b> × $E_1$.</div>`,
+String.raw`
+<h3>Finding the amplitudes</h3>
+<p>The energy levels are orthonormal, so each amplitude is an overlap integral:</p>
+$$c_{\Kn}=\langle\psi_{\Kn}|\KPsi\rangle=\int\psi_{\Kn}^*(\Kx)\,\KPsi(\Kx)\,d\Kx$$
+<h3>Collapse</h3>
+<p>For any observable $\hat A$ with eigenstates $|a\rangle$:</p>
+$$P(a)=|\langle a|\KPsi\rangle|^2,\qquad |\KPsi\rangle\ \xrightarrow{\ \text{result } a\ }\ |a\rangle$$
+<p>A position measurement projects onto a narrow spike at $\Kx_0$. Its energy amplitudes $c_{\Kn}=\int\psi_{\Kn}(\Kx)g(\Kx-\Kx_0)\,d\Kx$ are spread over dozens of levels, so it evolves quickly. The simulation uses 24 levels.</p>`,
+String.raw`
+<h3>Projectors and the Lüders rule</h3>
+<p>With projector $\hat\Pi_a=|a\rangle\langle a|$, a density matrix updates as</p>
+$$\rho\ \to\ \frac{\hat\Pi_a\rho\,\hat\Pi_a}{\mathrm{Tr}(\hat\Pi_a\rho)},\qquad P(a)=\mathrm{Tr}(\hat\Pi_a\rho)$$
+<h3>The measurement problem</h3>
+<p>The Schrödinger equation is linear and deterministic; collapse is neither. Interpretations differ on how to reconcile them:</p>
+<ul><li><b>Copenhagen:</b> collapse is a basic rule for using the theory.</li><li><b>Many worlds:</b> no collapse; the observer becomes entangled and every outcome happens in a branch.</li><li><b>Pilot wave (de Broglie–Bohm):</b> particles have definite positions guided by $\KPsi$.</li><li><b>Objective collapse (e.g. GRW):</b> the dynamics is modified so large superpositions collapse spontaneously.</li></ul>
+<p>Decoherence (Station 19) explains why we never see interference between outcomes, but not by itself why we see one.</p>
+<h3>The quantum Zeno effect</h3>
+<p>Measuring a system again and again can freeze its evolution: after a short time $\tau$ the survival probability is $1-O(\tau^2)$, so $N$ measurements in time $t$ give $(1-O(t^2/N^2))^N\to1$.</p>`],
+deriveTitle:'Why the probabilities add to one',
+derive:[
+ {t:'Expand the state in energy levels:',m:String.raw`\KPsi=\sum_{\Kn}c_{\Kn}\psi_{\Kn}`},
+ {t:String.raw`The levels are orthonormal: $\int\psi_m^*\psi_{\Kn}\,d\Kx=\delta_{m\Kn}$. Multiply by $\psi_m^*$ and integrate:`,m:String.raw`\int\psi_m^*\KPsi\,d\Kx=\sum_{\Kn}c_{\Kn}\delta_{m\Kn}=c_m`},
+ {t:'Now compute the total probability of the state using the same orthonormality:',m:String.raw`\int|\KPsi|^2d\Kx=\sum_{m,\Kn}c_m^*c_{\Kn}\delta_{m\Kn}`},
+ {t:'Your turn. What does that double sum reduce to?',q:{o:['$\\sum_n|c_n|^2$','$\\left(\\sum_n c_n\\right)^2$','$\\sum_n c_n$'],a:0,ok:'Right. A normalised state has $\\sum|c_n|^2=1$, so the $|c_n|^2$ are a proper set of probabilities.',no:'Not quite. The delta keeps only $m=n$ terms, leaving $c_n^*c_n$.'}},
+ {t:String.raw`Time evolution only multiplies each $c_{\Kn}$ by a phase $e^{-iE_{\Kn}t/\hbar}$, so the energy probabilities never change between measurements.`,m:String.raw`|c_{\Kn}(t)|^2=|c_{\Kn}(0)|^2`}],
+myths:[
+ ['"Measurement needs a conscious observer"','In practice any interaction that leaves a lasting record, such as a detector click or a scattered photon, does the job. Consciousness plays no role in the standard theory.'],
+ ['"Collapse is a physical process that travels through space"','Standard quantum mechanics treats collapse as an update rule, not a signal. It cannot be used to send information (Station 17).'],
+ ['"The result was there all along"','For energy here you could imagine so, but Bell\'s theorem (Station 18) shows that pre-existing values for all observables cannot reproduce quantum predictions without nonlocality.']],
+quiz:[
+ {q:'A state is $\\tfrac{1}{\\sqrt2}(\\psi_1+\\psi_2)$. What is the chance of measuring level 2?',o:['0','½','1'],a:1,e:'$|1/\\sqrt2|^2=\\tfrac12$.'},
+ {q:'You measure energy and get level 2. You measure energy again immediately. You get…',o:['level 2','level 1 or 2 at random','something new'],a:0,e:'After collapse the state is $\\psi_2$, which gives level 2 with certainty.'},
+ {q:'After a precise position measurement, the state…',o:['stays put forever','spreads out again','becomes an energy level'],a:1,e:'A narrow spike is a superposition of many energies, so it evolves and spreads.'},
+ {q:'How is $c_n$ found from $\\Psi$?',o:['$c_n=\\int\\psi_n^*\\Psi\\,dx$','$c_n=\\Psi(x_n)$','$c_n=E_n\\Psi$'],a:0,e:'Orthonormality picks out each amplitude.'},
+ {q:'Between measurements, the probabilities $|c_n|^2$ of a box state…',o:['change with time','stay the same','all become equal'],a:1,e:'Each $c_n$ only gains a phase.'}]
+});
+</script>
+</body>
+</html>

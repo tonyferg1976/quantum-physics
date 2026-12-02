@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Observatory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/station.css">
+</head>
+<body>
+<div id="app"><p style="padding:24px">Loading the station…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="../../assets/station.js"></script>
+<script>
+const M={e:[9.109e-31,'Electron'],p:[1.6726e-27,'Proton'],n:[1.6749e-27,'Neutron'],c60:[1.197e-24,'Buckyball'],ball:[.16,'Cricket ball']};
+function lamOf(P){return 6.626e-34/(M[P.part][0]*Math.pow(10,P.lv));}
+function fmtL(L){if(L>=1e-3)return (L*1e3).toPrecision(3)+' mm';if(L>=1e-6)return (L*1e6).toPrecision(3)+' µm';if(L>=1e-9)return (L*1e9).toPrecision(3)+' nm';if(L>=1e-12)return (L*1e12).toPrecision(3)+' pm';return L.toExponential(1).replace('e','×10^')+' m';}
+function fmtV(v){const f=x=>Number(x.toPrecision(3)).toLocaleString('en-AU');return v<1000?f(v)+' m/s':f(v/1000)+' km/s';}
+QO.station({
+slug:'matter-waves',
+lede:'If light waves can behave like particles, can particles behave like waves? Louis de Broglie said yes, and the idea explained why atoms have levels at all.',
+sceneLabel:'An electron wave wrapped around a circular orbit',
+params:{q:3,mode:'laps',part:'e',lv:6.3},
+sym:{
+ l:{tex:'\\lambda',c:'#ff6e5a',name:'de Broglie wavelength',tip:P=>`λ = ${fmtL(lamOf(P))}`},
+ p:{tex:'p',c:'#38d9c6',name:'momentum',tip:P=>`p = ${(M[P.part][0]*Math.pow(10,P.lv)).toExponential(2)} kg m/s`},
+ n:{tex:'n',c:'#ffd166',name:'waves around the orbit',tip:P=>`${P.q.toFixed(2)} wavelengths fit around the orbit`},
+ r:{tex:'r',c:'#bba8ff',name:'orbit radius',tip:()=>'Circumference 2πr'}},
+controls:[
+ {k:'q',sym:'n',label:'wavelengths around the orbit',min:1,max:8,step:.05,fmt:v=>v.toFixed(2)},
+ {k:'part',label:'Particle for the calculator',type:'select',opts:[['e','Electron'],['p','Proton'],['n','Neutron'],['c60','Buckyball (C₆₀)'],['ball','Cricket ball']]},
+ {k:'lv',sym:'p',label:'speed (log scale)',min:0,max:7,step:.05,fmt:v=>fmtV(Math.pow(10,v))}],
+buttons:[{id:'snap',label:'Snap to whole number',on:S=>S.set('q',Math.max(1,Math.round(S.P.q)))},{id:'nudge',label:'Add half a wave',on:S=>S.set('q',Math.min(8,S.P.q+.5))}],
+modes:{k:'mode',label:'Show',opts:[['one','One lap'],['laps','Many laps']]},
+note:'"Many laps" adds up the wave after it travels round and round. A wave that doesn\'t join up with itself cancels out; only whole numbers of wavelengths survive.',
+plotH:96,plotLabel:'How much wave survives after many laps',
+camera:{az:.4,el:.55,r:11,target:[0,.3,0],grid:false},
+sim(T,scene,S){
+ const P=S.P,R=3,NP=360,J=12;
+ const ring=new T.Mesh(new T.TorusGeometry(R,.03,8,180),new T.MeshBasicMaterial({color:0x4a56a8}));ring.rotation.x=Math.PI/2;scene.add(ring);
+ const nuc=new T.Mesh(new T.SphereGeometry(.3,24,16),new T.MeshBasicMaterial({color:0xff6e5a}));scene.add(nuc);
+ const pos=new Float32Array(NP*6),col=new Float32Array(NP*6),idx=[];for(let i=0;i<NP;i++){const a=2*i,b=2*((i+1)%NP);if(i<NP-1)idx.push(a,a+1,b,a+1,b+1,b);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);
+ const wm=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.92,depthWrite:false});const wave=new T.Mesh(g,wm);wave.frustumCulled=false;scene.add(wave);
+ const gap=QO.rod(T,new T.Vector3(R,0,0),new T.Vector3(R,1,0),.05,0xff6e5a);scene.add(gap);
+ const rr=QO.rod(T,new T.Vector3(0,.02,0),new T.Vector3(0,.02,-R),.04,0xbba8ff);rr.visible=false;scene.add(rr);
+ const arrow=QO.arrow(T,0x38d9c6,.06);arrow.position.set(R,.02,0);arrow.set(new T.Vector3(0,0,-1.6));arrow.visible=false;scene.add(arrow);
+ const arcG=new T.Group();scene.add(arcG);
+ const amp=q=>{let re=0,im=0;for(let j=0;j<J;j++){re+=Math.cos(2*Math.PI*q*j);im+=Math.sin(2*Math.PI*q*j);}return Math.hypot(re,im)/J;};
+ function arc(){arcG.clear();if(S.hl!=='l')return;const a1=2*Math.PI/P.q,pts=[];for(let i=0;i<=40;i++){const a=a1*i/40;pts.push(new T.Vector3((R+.35)*Math.cos(a),.02,(R+.35)*Math.sin(a)));}
+  for(let i=0;i<40;i++)arcG.add(QO.rod(T,pts[i],pts[i+1],.04,0xff6e5a));}
+ function draw(t){const q=P.q,laps=P.mode==='laps',A=1.1,om=2.5;let endV=0,startV=0;
+  for(let i=0;i<NP;i++){const th=2*Math.PI*i/(NP-1);let v=0;
+   if(laps){for(let j=0;j<J;j++)v+=Math.cos(q*(th+2*Math.PI*j)-om*t);v/=J;}else v=Math.cos(q*th-om*t);
+   if(i===0)startV=v;if(i===NP-1)endV=Math.cos(q*2*Math.PI-om*t);
+   const x=R*Math.cos(th),z=R*Math.sin(th),k=i*6,hi=S.hl==='n'?1.25:1;pos[k]=x;pos[k+1]=0;pos[k+2]=z;pos[k+3]=x;pos[k+4]=v*A;pos[k+5]=z;
+   const c=v>=0?[1,.43,.35]:[.22,.85,.78],s=Math.min(1,Math.abs(v)*1.4+.15)*hi;col[k]=c[0]*.3;col[k+1]=c[1]*.3;col[k+2]=c[2]*.3;col[k+3]=c[0]*s;col[k+4]=c[1]*s;col[k+5]=c[2]*s;}
+  g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;
+  const mis=!laps&&Math.abs(q-Math.round(q))>.02;gap.visible=mis;if(mis){const y0=Math.min(startV,endV)*A,y1=Math.max(startV,endV)*A;gap.position.set(R,(y0+y1)/2,0);gap.scale.y=Math.max(.01,y1-y0);}}
+ const chip=()=>{const L=lamOf(P);S.chip(`${M[P.part][1]} at ${fmtV(Math.pow(10,P.lv))}: λ = ${fmtL(L)}`);};chip();
+ return {
+  param(){chip();arc();},
+  hl(k){rr.visible=k==='r';arrow.visible=k==='p';arc();},
+  update(dt,t){draw(t);},
+  livePlot:false,
+  plot(gx,W,H){const L=40,Rr=W-16,top=18,base=H-22,X=q=>L+(q-1)/7*(Rr-L),Y=a=>base-a*(base-top);
+   QO.line(gx,[[L,base],[Rr,base]],'#3a4680');for(let q=1;q<=8;q++)QO.txt(gx,String(q),X(q),base+11,'#a3aed0','center');QO.txt(gx,'surviving amplitude',L,top-8,'#a3aed0');
+   const pts=[];for(let q=1;q<=8;q+=.01)pts.push([X(q),Y(amp(q))]);QO.line(gx,pts,'#ffd166',1.8);
+   const a=amp(P.q);gx.fillStyle='#ff6e5a';gx.beginPath();gx.arc(X(P.q),Y(a),6,0,7);gx.fill();QO.txt(gx,`${Math.round(a*100)}% survives`,Math.min(X(P.q)+10,Rr-90),Math.max(top+4,Math.min(base-16,Y(a)-12)),'#ff6e5a');}};
+},
+live:P=>{const L=lamOf(P),v=Math.pow(10,P.lv),ke=.5*M[P.part][0]*v*v/1.602e-19;return {lam:fmtL(L),who:M[P.part][1].toLowerCase(),v:fmtV(v),cmp:L>1e-11&&L<1e-8?'about the spacing of atoms in a crystal, so it will diffract':L>=1e-8?'larger than atoms':'far smaller than any atom or nucleus, so no wave effects show',ke:ke<1e6?ke.toPrecision(3)+' eV':'enormous'};},
+tour:[
+ {s:'Welcome to Station 4. In 1924 a PhD student, Louis de Broglie, turned Einstein\'s idea around. If light waves come as particles, perhaps particles come with waves, of wavelength h over p.',a:S=>{S.set('q',3);S.set('mode','laps');}},
+ {s:'Here is an electron\'s wave wrapped around a circular orbit. Exactly three wavelengths fit around the circle, so the wave joins up smoothly with itself. That makes a standing wave.'},
+ {s:'Now let\'s try three and a half. Switch to one lap and look at the red bar: after one trip the wave doesn\'t meet its own start.',a:S=>{S.set('q',3.5);S.set('mode','one');}},
+ {s:'Go round many times and each lap arrives out of step with the last. The wave cancels itself away. Only orbits holding a whole number of wavelengths can exist.',a:S=>S.set('mode','laps')},
+ {s:'That single idea gives Bohr\'s rule. The circumference equals n wavelengths, which forces the angular momentum to be n times h-bar. The whole numbers of Station 3 are standing waves.',a:S=>S.set('q',4)},
+ {s:'Why don\'t we see a cricket ball diffract? At thirty metres per second its wavelength is about ten to the minus thirty-four metres, absurdly small.',a:S=>{S.set('part','ball');S.set('lv',Math.log10(30));}},
+ {s:'But an electron at a few thousand kilometres per second has a wavelength about the size of an atom. In 1927 Davisson and Germer bounced electrons off a nickel crystal and saw them diffract. Open the maths tab.',a:S=>{S.set('part','e');S.set('lv',6.6);S.ping('maths');}}],
+maths:[String.raw`
+<h3>Every particle has a wavelength</h3>
+$$\Kl=\frac{h}{\Kp}=\frac{h}{mv}$$
+<p>Planck's constant is tiny, $h=6.626\times10^{-34}$ J s, so only very light, slow particles have wavelengths big enough to notice.</p>
+<div class="live">A <b data-live="who"></b> at <b data-live="v"></b> has $\Kl=$ <b data-live="lam"></b>: <b data-live="cmp"></b>.</div>
+<p>Wrap the wave around an orbit and it must join up with itself:</p>
+$$2\pi\Kr=\Kn\Kl,\qquad \Kn=1,2,3,\dots$$`,
+String.raw`
+<h3>From standing waves to Bohr's rule</h3>
+<p>Combine the standing-wave condition with $\Kl=h/\Kp$:</p>
+$$2\pi\Kr=\Kn\frac{h}{\Kp}\quad\Rightarrow\quad \Kp\Kr=\Kn\frac{h}{2\pi}=\Kn\hbar$$
+<p>For a circular orbit $\Kp\Kr$ is the angular momentum $L$, so $L=\Kn\hbar$. Bohr's mysterious quantisation rule is just the requirement that the electron's wave fits.</p>
+<h3>Why the wave cancels</h3>
+<p>After $J$ laps a wave with $q$ wavelengths per lap has picked up phases $2\pi qj$. The surviving amplitude is</p>
+$$\left|\frac1J\sum_{j=0}^{J-1}e^{2\pi iqj}\right|=\left|\frac{\sin(\pi qJ)}{J\sin(\pi q)}\right|$$
+<p>which is 1 for whole-number $q$ and falls towards zero otherwise as $J$ grows. The plot shows this for $J=12$.</p>`,
+String.raw`
+<h3>Davisson–Germer: electrons diffract</h3>
+<p>An electron accelerated through a voltage $V$ has $\Kp=\sqrt{2m_eeV}$, so</p>
+$$\Kl=\frac{h}{\sqrt{2m_eeV}}\approx\frac{1.226}{\sqrt{V}}\ \text{nm}$$
+<p>At 54 V that is 0.167 nm. Davisson and Germer saw a strong reflection from nickel at 50°, which matches Bragg-type diffraction from rows of atoms spaced 0.215 nm apart: $d\sin\theta=\Kl$ gives $0.215\times\sin50^\circ=0.165$ nm.</p>
+<h3>Phase and group velocity</h3>
+<p>With $E=\hbar\omega$ and $\Kp=\hbar k$, a free particle has $\omega=\hbar k^2/2m$. The wave crests move at $v_p=\omega/k=v/2$, but a wave packet moves at the group velocity $v_g=d\omega/dk=\hbar k/m=v$, the particle's actual speed.</p>
+<h3>How big can it get?</h3>
+<p>Matter-wave interference has been seen with molecules of about 2000 atoms (over 25,000 atomic mass units) by Markus Arndt's group in Vienna. The kinetic energy for your calculator particle is about <b data-live="ke"></b>.</p>`],
+deriveTitle:'Derive Bohr\'s rule from waves',
+derive:[
+ {t:String.raw`A wave travelling round a circle of radius $\Kr$ must match itself after one lap, so the circumference holds a whole number of wavelengths:`,m:String.raw`2\pi\Kr=\Kn\Kl`},
+ {t:String.raw`de Broglie's relation links wavelength and momentum:`,m:String.raw`\Kl=\frac{h}{\Kp}`},
+ {t:String.raw`Your turn. Substitute and solve for $\Kp\Kr$. What do you get?`,q:{o:['$pr=nh/2\\pi=n\\hbar$','$pr=nh$','$pr=h/n$'],a:0,ok:'Right. $pr=nh/(2\\pi)=n\\hbar$.',no:'Not quite. From $2\\pi r=nh/p$, multiply both sides by $p/2\\pi$.'}},
+ {t:String.raw`For circular motion the angular momentum is $L=m v\Kr=\Kp\Kr$:`,m:String.raw`L=\Kn\hbar`},
+ {t:'This is exactly the rule Bohr assumed. Feed it into his force balance (Station 3) and you recover the hydrogen energy levels:',m:String.raw`E_{\Kn}=-\frac{13.6\ \text{eV}}{\Kn^2}`}],
+myths:[
+ ['"The electron wiggles up and down as it moves"','The wave is not a path through space. It is the amplitude whose square gives the probability of finding the particle (Station 6). The particle itself is never seen wiggling.'],
+ ['"Only tiny things have wavelengths"','Everything does. A cricket ball\'s wavelength is about $10^{-34}$ m, far smaller than a proton, so its wave nature is impossible to detect, not absent.'],
+ ['"Matter waves are just like sound waves in a medium"','A matter wave does not vibrate any substance. It is complex-valued, and only its squared magnitude is directly observable.']],
+quiz:[
+ {q:'An electron\'s speed doubles. What happens to its de Broglie wavelength?',o:['It doubles','It halves','It stays the same'],a:1,e:'$\\lambda=h/mv$, so doubling $v$ halves $\\lambda$.'},
+ {q:'A proton and an electron have the same speed. Which has the longer wavelength?',o:['The proton','The electron','They are equal'],a:1,e:'The electron is about 1836 times lighter, so its momentum is smaller and its wavelength longer.'},
+ {q:'Why are only certain orbits allowed in the wave picture?',o:['Only whole numbers of wavelengths fit around them','Other orbits are too fast','The nucleus repels other orbits'],a:0,e:'A wave that doesn\'t join up with itself cancels out over many laps.'},
+ {q:'The standing-wave condition $2\\pi r=n\\lambda$ leads to…',o:['$E=hf$','$L=n\\hbar$','$\\Delta x\\Delta p\\ge\\hbar/2$'],a:1,e:'Combine it with $\\lambda=h/p$ to get $pr=n\\hbar$.'},
+ {q:'Who first showed electrons diffract off a crystal?',o:['Davisson and Germer','Michelson and Morley','Stern and Gerlach'],a:0,e:'Davisson and Germer, 1927, using a nickel crystal. G. P. Thomson did it independently with thin films.'}]
+});
+</script>
+</body>
+</html>

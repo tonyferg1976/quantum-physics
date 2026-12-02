@@ -4,9 +4,76 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quantum Observatory</title>
-<meta http-equiv="refresh" content="0; url=stations/05-double-slit/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/station.css">
+<style>
+.hero{display:grid;gap:24px;align-items:center;padding-top:18px;padding-bottom:10px}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+.hero h1{font-size:clamp(38px,5.4vw,64px)}
+.hero p{color:var(--mute);font-size:17px;max-width:56ch}
+.welcome{display:flex;gap:14px;align-items:flex-end;margin-top:16px}
+.welcome svg{width:96px;height:120px;flex:none}
+.map{position:relative;min-height:300px;border-radius:16px;border:1px solid var(--line);background:radial-gradient(100% 90% at 40% 30%,#151d4c,#070a18 72%);overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map a circle{transition:r .15s}
+.map a:hover circle.n,.map a:focus circle.n{r:15}
+.map text{font:600 12px Outfit,system-ui,sans-serif;fill:#eaf0ff;pointer-events:none}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:15px;color:var(--mute)}
+.stat b{font-family:Outfit;font-size:28px;color:var(--ink);display:block;line-height:1}
+.acts{display:grid;gap:18px;padding-bottom:40px;padding-top:18px}
+.act{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:14px}
+@media(min-width:900px){.act{grid-template-columns:240px minmax(0,1fr)}}
+.act h2{font-size:22px}
+.act .n{font-size:13px;color:var(--mute);margin-bottom:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.card{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;min-height:122px}
+.card:hover{background:#1a2150;border-color:#4a56a8}
+.card .no{font-family:Outfit;font-weight:800;font-size:24px;line-height:1;color:var(--c)}
+.card h3{margin:0;font-size:17px}
+.card p{margin:0;color:var(--mute);font-size:14px;line-height:1.4}
+.card .done{margin-top:auto;font-size:13px;color:var(--teal);font-weight:600}
+</style>
 </head>
-<body style="background:#080b1c;color:#eaf0ff;font-family:system-ui,sans-serif;padding:24px">
-<p>Taking you to the first station: <a style="color:#ff6e5a" href="stations/05-double-slit/">The double-slit experiment</a>.</p>
+<body>
+<div class="wrap top"><a class="brand" href="index.html"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#38d9c6" stroke-width="2"/><ellipse cx="13" cy="13" rx="11" ry="4" fill="none" stroke="#ff6e5a" stroke-width="1.5" transform="rotate(35 13 13)"/><circle cx="13" cy="13" r="2.5" fill="#ffd166"/></svg>Quantum Observatory</a><span class="jl">20 stations in 5 acts</span></div>
+<main>
+<section class="wrap hero">
+ <div>
+  <h1>A journey into quantum physics</h1>
+  <p>Twenty interactive stations, from the crack in classical physics that started it all to entanglement and quantum computing. Each one has a live 3D experiment, a guided tour, the maths at three depths and a checkpoint quiz.</p>
+  <div class="welcome"><svg class="phi" viewBox="0 0 120 150" role="img" aria-label="Professor Phi"><use href="#phiArt"/></svg><div class="bubble"><div class="who">Professor Phi <small>your guide</small></div>Start at Station 1 if you're new, or jump to whatever puzzles you. I'll meet you at every stop.</div></div>
+  <div class="stat"><span><b id="ndone">0</b>stations complete</span><span><b id="nnext">1</b>next stop</span></div>
+ </div>
+ <div class="map" aria-label="Journey map"><svg id="map" viewBox="0 0 640 380" preserveAspectRatio="xMidYMid meet"></svg></div>
+</section>
+<section class="wrap acts" id="acts"></section>
+</main>
+<p class="wrap foot">Built as an open educational project. Physics content should be reviewed by a lecturer before classroom use.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<script src="assets/station.js"></script>
+<script>
+{
+const blurbs=['Why a hot oven glows, and the guess that started quantum theory.','Light knocks electrons out of metal, one photon at a time.','Hydrogen\'s barcode of colours and Bohr\'s quantised orbits.','Electrons have wavelengths, and orbits must fit them.',
+'One electron, two slits and the pattern that should not exist.','What the wave function is, and how it gives probabilities.','The equation that moves quantum states through time.','Trap a particle and its energy comes in steps.',
+'Why position and momentum cannot both be sharp.','Being in two states at once, on the Bloch sphere.','What happens when you look, and what you get.','Passing through walls that should be impossible.','Springs, ladders and the energy that never goes away.',
+'The real shapes of electron clouds in 3D.','Silver atoms split in two and the strange rotation of spin.','Why no two electrons share a state, and what that builds.',
+'Two particles, one shared state, any distance apart.','The experiment that rules out local hidden variables.','How the quantum world fades into the classical one.','The building blocks of a quantum computer.'];
+const colors=['#ff6e5a','#38d9c6','#ffd166','#bba8ff','#ff9bd2'];
+document.getElementById('defs').innerHTML=QO.PHI;
+const prog=QO.progress(),S=QO.stations;
+const done=S.filter(s=>prog[s.slug]&&prog[s.slug].done);document.getElementById('ndone').textContent=done.length;
+const nxt=S.find(s=>!(prog[s.slug]&&prog[s.slug].done));document.getElementById('nnext').textContent=nxt?nxt.n:'All done';
+document.getElementById('acts').innerHTML=QO.acts.map((a,i)=>`<div class="act"><div><div class="n">Act ${i+1}</div><h2>${a}</h2></div><div class="cards">${S.filter(s=>s.act===i+1).map(s=>`<a class="card" href="${QO.url(s)}" style="--c:${colors[i]}"><span class="no">${s.n}</span><h3>${QO.esc(s.title)}</h3><p>${blurbs[s.n-1]}</p>${prog[s.slug]&&prog[s.slug].done?'<span class="done">Complete</span>':''}</a>`).join('')}</div></div>`).join('');
+// journey map: a winding path through 20 stations
+const pts=S.map(s=>{const row=s.act-1,inAct=S.filter(t=>t.act===s.act),col=inAct.indexOf(s),k=inAct.length,step=440/(k-1),x=row%2?540-col*step:100+col*step;return [x,62+row*72];});
+let d=`M${pts[0][0]} ${pts[0][1]}`;for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];d+=y0===y1?` L${x1} ${y1}`:` C${x0+(x0>320?70:-70)} ${y0} ${x1+(x1>320?70:-70)} ${y1} ${x1} ${y1}`;}
+const stars=Array.from({length:70},(_,i)=>{const a=Math.sin(i*99.7)*.5+.5,b=Math.sin(i*41.3)*.5+.5;return `<circle cx="${(a*640).toFixed(0)}" cy="${(b*380).toFixed(0)}" r="${(.4+((i*7)%10)/10).toFixed(1)}" fill="#8a96d0" opacity=".45"/>`;}).join('');
+document.getElementById('map').innerHTML=stars+`<path d="${d}" fill="none" stroke="#2a3370" stroke-width="5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#4a56a8" stroke-width="1.5" stroke-dasharray="4 6"/>`+
+ S.map((s,i)=>{const [x,y]=pts[i],c=colors[s.act-1],dn=prog[s.slug]&&prog[s.slug].done;return `<a href="${QO.url(s)}" aria-label="Station ${s.n}: ${QO.esc(s.title)}"><title>${s.n}. ${QO.esc(s.title)}</title><circle cx="${x}" cy="${y}" r="20" fill="${c}" opacity=".14"/><circle class="n" cx="${x}" cy="${y}" r="12" fill="${dn?c:'#121839'}" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${y+4}" text-anchor="middle" style="fill:${dn?'#080b1c':'#eaf0ff'}">${s.n}</text></a>`;}).join('')+
+ QO.acts.map((a,i)=>`<text x="${i%2?620:20}" y="${62+i*72-26}" text-anchor="${i%2?'end':'start'}" style="fill:${colors[i]};font-size:11px">Act ${i+1}: ${a}</text>`).join('');
+}
+</script>
 </body>
 </html>
