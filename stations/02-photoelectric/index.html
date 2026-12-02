@@ -34,7 +34,7 @@ controls:[
 buttons:[{id:'red',label:'Red light',on:S=>S.set('lam',650)},{id:'violet',label:'Violet light',on:S=>S.set('lam',400)},{id:'uv',label:'Ultraviolet',on:S=>S.set('lam',200)}],
 note:'The retarding voltage pushes electrons back towards the plate. Raise it until the current stops: that voltage measures the fastest electrons\' energy.',
 plotH:120,plotLabel:'Maximum electron energy against light frequency',
-camera:{az:.55,el:.42,r:14,target:[-1,1.6,0]},
+camera:{az:.08,el:.38,r:15,target:[-1.2,1.8,0]},
 sim(T,scene,S){
  const P=S.P,D=5.4,ks=2.6;
  const Eph=()=>1239.8/P.lam,Kmax=()=>Eph()-P.phi;
@@ -66,7 +66,7 @@ sim(T,scene,S){
     if(e.m.position.x<=coll.position.x+.1){e.m.visible=false;hits.push(performance.now());}else if(e.m.position.x>1.5||e.t>6)e.m.visible=false;}
    I2+=dt;if(I2>.25){I2=0;chip();}},
   plot(g,W,H){const L=46,Rr=W-16,top=18,base=H-24,fx=f=>L+f/3*(Rr-L),ey=e=>base-e/10*(base-top);
-   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.line(g,[[L,top],[L,base]],'#3a4680');for(let f=0;f<=3;f+=.5)QO.txt(g,f.toFixed(1),fx(f),base+12,'#a3aed0','center');QO.txt(g,'f (PHz)',Rr,base+12,'#a3aed0','right');
+   QO.line(g,[[L,base],[Rr,base]],'#3a4680');QO.line(g,[[L,top],[L,base]],'#3a4680');for(let f=0;f<=3;f+=.5)QO.txt(g,f.toFixed(1),fx(f),base+12,'#a3aed0','center');QO.txt(g,'f (PHz)',Rr,base-10,'#a3aed0','right');
    for(let e=0;e<=10;e+=5)QO.txt(g,e+' eV',L-6,ey(e),'#a3aed0','right');
    const hP=4.1357;[2.1,2.3,4.3,5.6].forEach(w=>{if(w===P.phi)return;const f0=w/hP;QO.line(g,[[fx(f0),base],[fx(3),ey(hP*3-w)]],'rgba(187,168,255,.22)',1);});
    const f0=P.phi/hP,on=S.hl==='h';QO.line(g,[[fx(f0),base],[fx(3),ey(Math.min(10,hP*3-P.phi))]],'#bba8ff',on?3:2);

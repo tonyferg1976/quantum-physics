@@ -18,7 +18,7 @@
 const M={e:[9.109e-31,'Electron'],p:[1.6726e-27,'Proton'],n:[1.6749e-27,'Neutron'],c60:[1.197e-24,'Buckyball'],ball:[.16,'Cricket ball']};
 function lamOf(P){return 6.626e-34/(M[P.part][0]*Math.pow(10,P.lv));}
 function fmtL(L){if(L>=1e-3)return (L*1e3).toPrecision(3)+' mm';if(L>=1e-6)return (L*1e6).toPrecision(3)+' µm';if(L>=1e-9)return (L*1e9).toPrecision(3)+' nm';if(L>=1e-12)return (L*1e12).toPrecision(3)+' pm';return L.toExponential(1).replace('e','×10^')+' m';}
-function fmtV(v){if(v<1000)return v.toPrecision(3)+' m/s';return (v/1000).toPrecision(3)+' km/s';}
+function fmtV(v){const f=x=>Number(x.toPrecision(3)).toLocaleString('en-AU');return v<1000?f(v)+' m/s':f(v/1000)+' km/s';}
 QO.station({
 slug:'matter-waves',
 lede:'If light waves can behave like particles, can particles behave like waves? Louis de Broglie said yes, and the idea explained why atoms have levels at all.',
@@ -69,7 +69,7 @@ sim(T,scene,S){
   plot(gx,W,H){const L=40,Rr=W-16,top=18,base=H-22,X=q=>L+(q-1)/7*(Rr-L),Y=a=>base-a*(base-top);
    QO.line(gx,[[L,base],[Rr,base]],'#3a4680');for(let q=1;q<=8;q++)QO.txt(gx,String(q),X(q),base+11,'#a3aed0','center');QO.txt(gx,'surviving amplitude',L,top-8,'#a3aed0');
    const pts=[];for(let q=1;q<=8;q+=.01)pts.push([X(q),Y(amp(q))]);QO.line(gx,pts,'#ffd166',1.8);
-   const a=amp(P.q);gx.fillStyle='#ff6e5a';gx.beginPath();gx.arc(X(P.q),Y(a),6,0,7);gx.fill();QO.txt(gx,`${Math.round(a*100)}% survives`,Math.min(X(P.q)+10,Rr-90),Math.max(top+4,Y(a)-12),'#ff6e5a');}};
+   const a=amp(P.q);gx.fillStyle='#ff6e5a';gx.beginPath();gx.arc(X(P.q),Y(a),6,0,7);gx.fill();QO.txt(gx,`${Math.round(a*100)}% survives`,Math.min(X(P.q)+10,Rr-90),Math.max(top+4,Math.min(base-16,Y(a)-12)),'#ff6e5a');}};
 },
 live:P=>{const L=lamOf(P),v=Math.pow(10,P.lv),ke=.5*M[P.part][0]*v*v/1.602e-19;return {lam:fmtL(L),who:M[P.part][1].toLowerCase(),v:fmtV(v),cmp:L>1e-11&&L<1e-8?'about the spacing of atoms in a crystal, so it will diffract':L>=1e-8?'larger than atoms':'far smaller than any atom or nucleus, so no wave effects show',ke:ke<1e6?ke.toPrecision(3)+' eV':'enormous'};},
 tour:[
