@@ -220,7 +220,7 @@ QO.station=function(cfg){
  /* view size: wide view and full screen */
  const setWide=on=>{document.body.classList.toggle('wide',on);$('#bigBtn').setAttribute('aria-pressed',on);$('#bigLab').textContent=on?'Side-by-side':'Wide view';gstore.set('wide',on);};
  $('#bigBtn').onclick=()=>setWide(!document.body.classList.contains('wide'));setWide(!!gstore.get('wide',false));
- $('#fsBtn').onclick=()=>{const el=$('#scene');try{if(document.fullscreenElement)document.exitFullscreen();else{const r=el.requestFullscreen&&el.requestFullscreen();if(r&&r.catch)r.catch(()=>setWide(true));else if(!r)setWide(true);}}catch(e){setWide(true);}};
+ $('#fsBtn').onclick=()=>{const el=$('#scene');try{if(document.fullscreenElement)document.exitFullscreen();else{const r=el.requestFullscreen&&el.requestFullscreen();if(r&&r.catch)r.catch(()=>setWide(true));setTimeout(()=>{if(!document.fullscreenElement)setWide(true);},600);}}catch(e){setWide(true);}};
  document.addEventListener('fullscreenchange',()=>{$('#fsBtn span').textContent=document.fullscreenElement?'Exit full screen':'Full screen';});
  /* notebook sections and depth */
  function setTab(id){const el=$('#s-'+(id==='guide'?'watch':id));if(el)el.scrollIntoView({behavior:QO.reduce?'auto':'smooth',block:'start'});}
