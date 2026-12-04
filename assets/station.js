@@ -155,6 +155,7 @@ QO.station=function(cfg){
   <div class="scene" id="scene">
    <canvas id="gl" aria-label="${esc(cfg.sceneLabel||'3D simulation')}. Drag to rotate, double-click to reset the view."></canvas>
    <div class="chips"><span class="chip" id="chip"></span><span class="chip" id="hlChip" hidden></span></div>
+   <div class="vbtns"><button class="vbtn" id="bigBtn" aria-pressed="false" title="Wide view: give the experiment the full width"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="bigLab">Wide view</span></button><button class="vbtn" id="fsBtn" title="Full screen (Esc to leave)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Full screen</span></button></div>
    <span class="hint">Drag to orbit, double-click to reset</span>
    <div id="glfail" hidden>The 3D view needs WebGL and couldn't start in this browser. The guide, maths and quiz still work.</div>
   </div>
@@ -216,6 +217,11 @@ QO.station=function(cfg){
  document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('[data-h]');if(h&&e.pointerType&&e.pointerType!=='mouse')setHL(hl===h.dataset.h?null:h.dataset.h);});
  document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.h)setHL(e.target.dataset.h);});
 
+ /* view size: wide view and full screen */
+ const setWide=on=>{document.body.classList.toggle('wide',on);$('#bigBtn').setAttribute('aria-pressed',on);$('#bigLab').textContent=on?'Side-by-side':'Wide view';gstore.set('wide',on);};
+ $('#bigBtn').onclick=()=>setWide(!document.body.classList.contains('wide'));setWide(!!gstore.get('wide',false));
+ $('#fsBtn').onclick=()=>{const el=$('#scene');try{if(document.fullscreenElement)document.exitFullscreen();else{const r=el.requestFullscreen&&el.requestFullscreen();if(r&&r.catch)r.catch(()=>setWide(true));else if(!r)setWide(true);}}catch(e){setWide(true);}};
+ document.addEventListener('fullscreenchange',()=>{$('#fsBtn span').textContent=document.fullscreenElement?'Exit full screen':'Full screen';});
  /* notebook sections and depth */
  function setTab(id){const el=$('#s-'+(id==='guide'?'watch':id));if(el)el.scrollIntoView({behavior:QO.reduce?'auto':'smooth',block:'start'});}
  const navA=$$('.secnav a');navA.forEach(a=>a.addEventListener('click',()=>a.classList.remove('ping')));

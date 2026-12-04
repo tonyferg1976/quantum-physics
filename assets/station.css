@@ -159,3 +159,26 @@ math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math;font-si
 .tourlist button.now::before{background:var(--coral);color:#1a0905}
 @media(min-width:900px){.app{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px}.left{position:static;align-self:stretch}.lab{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:thin;padding-right:4px}}
 @media(max-width:899px){.left{display:block}.lab{position:static}.scene{position:relative;height:46svh;min-height:280px;margin:0;border-radius:16px;z-index:auto}.chips{top:12px;bottom:auto}}
+/* ---------- Bigger 3D view ---------- */
+.lab>*{flex-shrink:0}
+.app.wrap{max-width:1640px}
+.ttl h1{font-size:clamp(26px,2.4vw,36px)}
+.ttl p{font-size:14px}
+.vbtns{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.vbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(8,11,28,.82);color:var(--ink);font:600 13px "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
+.vbtn:hover{background:#232c66}
+.vbtn:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.vbtn svg{width:18px;height:18px}
+.vbtn[aria-pressed=true]{border-color:var(--coral)}
+#scene:fullscreen{height:100vh;max-height:none;border-radius:0;border:0}
+#scene:fullscreen .hint{display:none}
+@media(min-width:900px){
+ .app{grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr)}
+ .scene{height:clamp(380px,calc(100vh - 230px),860px)}
+ body.wide .app{grid-template-columns:minmax(0,1fr)}
+ body.wide .lab{position:static;max-height:none;overflow:visible}
+ body.wide .scene{height:clamp(420px,calc(100vh - 160px),1000px)}
+ body.wide .readout,body.wide .ctrl{max-width:none}
+ body.wide .book{max-width:980px;margin:0 auto;width:100%}
+}
+@media(max-width:899px){.scene{height:52svh}.vbtn span{display:none}.vbtn{padding:0 10px}}
